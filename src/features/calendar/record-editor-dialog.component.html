@@ -1,0 +1,58 @@
+<div class="modal" (click)="closed.emit()">
+  <div class="modal-panel record-editor-panel" role="dialog" aria-modal="true" aria-labelledby="record-editor-title" (click)="$event.stopPropagation()" (keydown.escape)="closed.emit()">
+    <div class="modal-head">
+      <div class="small">{{ sectionTitle }}</div>
+      <button type="button" aria-label="Zamknij" (click)="closed.emit()">✕</button>
+    </div>
+    <h3 id="record-editor-title">{{ title }}</h3>
+    <div class="record-editor-fields">
+      @if (kind === 'action') {
+        <div class="action-top">
+          <label>Typ działania
+            <select [ngModel]="draft.workType" (ngModelChange)="actionTypeChanged($event)">
+              @for (type of config.workTypes; track type.id) {
+                <option [value]="type.id">{{ type.name }}</option>
+              }
+            </select>
+          </label>
+          <label>Od
+            <input type="time" [ngModel]="draft.from" [step]="step()" (ngModelChange)="changeTime('from', $event)">
+          </label>
+          <label>Do
+            <input type="time" [ngModel]="draft.to" [step]="step()" (ngModelChange)="changeTime('to', $event)">
+          </label>
+        </div>
+        <label>Opis działania
+          <div class="field-with-autocomplete">
+            <textarea [(ngModel)]="draft.description" placeholder="Co zostało wykonane?"></textarea>
+            <app-value-autocomplete [projectId]="projectId" fieldKey="action.description" [value]="draft.description || ''" (valueSelected)="draft.description = $event"></app-value-autocomplete>
+          </div>
+        </label>
+        @for (attribute of actionAttributes; track attribute.id) {
+          <label>{{ attribute.label || attribute.name || attribute.id }}
+            <div class="field-with-autocomplete">
+              <textarea [(ngModel)]="draft.attrs[attribute.id]"></textarea>
+              <app-value-autocomplete [projectId]="projectId" [fieldKey]="'action.attribute:' + draft.workType + ':' + attribute.id" [value]="draft.attrs[attribute.id] || ''" (valueSelected)="draft.attrs[attribute.id] = $event"></app-value-autocomplete>
+            </div>
+          </label>
+        }
+        <label>Uwagi do działania
+          <div class="field-with-autocomplete">
+            <textarea [(ngModel)]="draft.notes" placeholder="Dodatkowe informacje"></textarea>
+            <app-value-autocomplete [projectId]="projectId" fieldKey="action.notes" [value]="draft.notes || ''" (valueSelected)="draft.notes = $event"></app-value-autocomplete>
+          </div>
+        </label>
+      } @else {
+        @for (attribute of collaborationAttributes; track attribute.id) {
+          <label>{{ attribute.label || attribute.name || attribute.id }}
+            <div class="field-with-autocomplete">
+              <textarea [(ngModel)]="draft.attrs[attribute.id]"></textarea>
+              <app-value-autocomplete [projectId]="projectId" [fieldKey]="'collaboration.attribute:' + attribute.id" [value]="draft.attrs[attribute.id] || ''" (valueSelected)="draft.attrs[attribute.id] = $event"></app-value-autocomplete>
+            </div>
+          </label>
+        }
+      }
+    </div>
+    <div class="modal-actions"><button type="button" (click)="closed.emit()">Anuluj</button><button type="button" class="primary" (click)="save()">Zapisz</button></div>
+  </div>
+</div>
