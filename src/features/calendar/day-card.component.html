@@ -13,53 +13,59 @@
   </div>
   @if (entry.inMonth && !collapsed) {
     <div class="day-body">
-      <div class="day-range-row">
-        <label>Zakres dnia od
-          <input type="time" [ngModel]="day.workFrom" [step]="step()" (ngModelChange)="workRangeChanged('workFrom', $event)">
-        </label>
-        <label>Zakres dnia do
-          <input type="time" [ngModel]="day.workTo" [step]="step()" (ngModelChange)="workRangeChanged('workTo', $event)">
-        </label>
-      </div>
+      <details class="day-details" open>
+        <summary>Szczegóły dnia</summary>
+        <div class="actions">
+          <div class="day-range-row">
+            <label>Zakres dnia od
+              <input type="time" [ngModel]="day.workFrom" [step]="step()" (ngModelChange)="workRangeChanged('workFrom', $event)">
+            </label>
+            <label>Zakres dnia do
+              <input type="time" [ngModel]="day.workTo" [step]="step()" (ngModelChange)="workRangeChanged('workTo', $event)">
+            </label>
+          </div>
 
-      <label>Obszar działania — gdzie wykonano pracę w ciągu dnia?
-        <div class="field-with-autocomplete">
-          <textarea [(ngModel)]="day.area" placeholder="Opisz miejsce lub obszar wykonanej pracy" (ngModelChange)="actionChanged()"></textarea>
-          <app-value-autocomplete [projectId]="projectId" fieldKey="day.area" [value]="day.area || ''" (valueSelected)="day.area = $event; actionChanged()"></app-value-autocomplete>
+          <label>Obszar działania — gdzie wykonano pracę w ciągu dnia?
+            <div class="field-with-autocomplete">
+              <textarea [(ngModel)]="day.area" placeholder="Opisz miejsce lub obszar wykonanej pracy" (ngModelChange)="actionChanged()"></textarea>
+              <app-value-autocomplete [projectId]="projectId" fieldKey="day.area" [value]="day.area || ''" (valueSelected)="day.area = $event; actionChanged()"></app-value-autocomplete>
+            </div>
+          </label>
+          <div class="row2">
+            <label>Plan dalszych działań
+              <div class="field-with-autocomplete">
+                <textarea [(ngModel)]="day.nextPlan" placeholder="Co dalej?" (ngModelChange)="actionChanged()"></textarea>
+                <app-value-autocomplete [projectId]="projectId" fieldKey="day.nextPlan" [value]="day.nextPlan || ''" (valueSelected)="day.nextPlan = $event; actionChanged()"></app-value-autocomplete>
+              </div>
+            </label>
+            <label>Trudności / ryzyka
+              <div class="field-with-autocomplete">
+                <textarea [(ngModel)]="day.risks" placeholder="Problemy, ryzyka, bariery" (ngModelChange)="actionChanged()"></textarea>
+                <app-value-autocomplete [projectId]="projectId" fieldKey="day.risks" [value]="day.risks || ''" (valueSelected)="day.risks = $event; actionChanged()"></app-value-autocomplete>
+              </div>
+            </label>
+          </div>
+          <label>Uwagi do dnia
+            <div class="field-with-autocomplete">
+              <textarea [(ngModel)]="day.notes" placeholder="Dodatkowe uwagi" (ngModelChange)="actionChanged()"></textarea>
+              <app-value-autocomplete [projectId]="projectId" fieldKey="day.notes" [value]="day.notes || ''" (valueSelected)="day.notes = $event; actionChanged()"></app-value-autocomplete>
+            </div>
+          </label>
+
+          @for (field of dayFields; track field.id) {
+            <label>{{ field.label || field.id }}
+              <div class="field-with-autocomplete">
+                <textarea [ngModel]="day.extra?.[field.id] || ''" (ngModelChange)="day.extra[field.id] = $event; actionChanged()"></textarea>
+                <app-value-autocomplete [projectId]="projectId" [fieldKey]="'day.extra:' + field.id" [value]="day.extra?.[field.id] || ''" (valueSelected)="day.extra[field.id] = $event; actionChanged()"></app-value-autocomplete>
+              </div>
+            </label>
+          }
         </div>
-      </label>
-      <div class="row2">
-        <label>Plan dalszych działań
-          <div class="field-with-autocomplete">
-            <textarea [(ngModel)]="day.nextPlan" placeholder="Co dalej?" (ngModelChange)="actionChanged()"></textarea>
-            <app-value-autocomplete [projectId]="projectId" fieldKey="day.nextPlan" [value]="day.nextPlan || ''" (valueSelected)="day.nextPlan = $event; actionChanged()"></app-value-autocomplete>
-          </div>
-        </label>
-        <label>Trudności / ryzyka
-          <div class="field-with-autocomplete">
-            <textarea [(ngModel)]="day.risks" placeholder="Problemy, ryzyka, bariery" (ngModelChange)="actionChanged()"></textarea>
-            <app-value-autocomplete [projectId]="projectId" fieldKey="day.risks" [value]="day.risks || ''" (valueSelected)="day.risks = $event; actionChanged()"></app-value-autocomplete>
-          </div>
-        </label>
-      </div>
-      <label>Uwagi do dnia
-        <div class="field-with-autocomplete">
-          <textarea [(ngModel)]="day.notes" placeholder="Dodatkowe uwagi" (ngModelChange)="actionChanged()"></textarea>
-          <app-value-autocomplete [projectId]="projectId" fieldKey="day.notes" [value]="day.notes || ''" (valueSelected)="day.notes = $event; actionChanged()"></app-value-autocomplete>
-        </div>
-      </label>
+      </details>
 
-      @for (field of dayFields; track field.id) {
-        <label>{{ field.label || field.id }}
-          <div class="field-with-autocomplete">
-            <textarea [ngModel]="day.extra?.[field.id] || ''" (ngModelChange)="day.extra[field.id] = $event; actionChanged()"></textarea>
-            <app-value-autocomplete [projectId]="projectId" [fieldKey]="'day.extra:' + field.id" [value]="day.extra?.[field.id] || ''" (valueSelected)="day.extra[field.id] = $event; actionChanged()"></app-value-autocomplete>
-          </div>
-        </label>
-      }
-
-      <details open>
+      <details class="section-with-add" open #actionsSection>
         <summary>Działania w ciągu dnia ({{ day.actions.length }})</summary>
+        <button class="section-add" type="button" (click)="addAction(actionsSection)">+ Dodaj działanie</button>
         <div class="actions">
           @for (action of day.actions; track $index; let index = $index) {
             <div class="action">
@@ -102,12 +108,12 @@
               <div class="small">Czas działania: {{ actionDuration(action) }}</div>
             </div>
           }
-          <button type="button" (click)="day.actions.push(newAction()); actionChanged()">+ Dodaj działanie</button>
         </div>
       </details>
 
-      <details>
+      <details class="section-with-add" #collaborationSection>
         <summary>{{ config.collaborationRecords?.title || 'Współpraca z osobami' }} ({{ day.collaborationRecords.length }})</summary>
+        <button class="section-add" type="button" (click)="addCollaborationRecord(collaborationSection)">+ Dodaj rekord</button>
         <div class="actions">
           @for (record of day.collaborationRecords; track $index; let index = $index) {
             <div class="action">
@@ -125,7 +131,6 @@
               }
             </div>
           }
-          <button type="button" (click)="day.collaborationRecords.push({attrs: {}}); actionChanged()">+ Dodaj rekord</button>
         </div>
       </details>
     </div>

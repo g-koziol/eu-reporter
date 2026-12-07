@@ -9,7 +9,7 @@ test('creates an activity and restores it after reload', async ({ page }) => {
   await day.getByRole('button', { name: '+ Dodaj działanie' }).click();
   await day.getByPlaceholder('Co zostało wykonane?').fill('Playwright: przygotowanie raportu');
 
-  await expect(day.locator('details summary').first()).toContainText('Działania w ciągu dnia (1)');
+  await expect(day.locator('details summary').filter({ hasText: 'Działania w ciągu dnia' })).toContainText('Działania w ciągu dnia (1)');
   await expect(page.locator('.stat').filter({ hasText: 'Liczba działań' })).toContainText('1');
   await expect(page.locator('.toast-host')).toContainText('Zapisano zmiany');
 
@@ -17,7 +17,7 @@ test('creates an activity and restores it after reload', async ({ page }) => {
 
   const restoredDay = page.locator('app-day-card article.day:not(.off)').first();
   await expect(restoredDay.getByPlaceholder('Co zostało wykonane?')).toHaveValue('Playwright: przygotowanie raportu');
-  await expect(restoredDay.locator('details summary').first()).toContainText('Działania w ciągu dnia (1)');
+  await expect(restoredDay.locator('details summary').filter({ hasText: 'Działania w ciągu dnia' })).toContainText('Działania w ciągu dnia (1)');
 });
 
 

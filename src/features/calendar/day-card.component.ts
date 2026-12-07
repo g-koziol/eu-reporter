@@ -62,6 +62,18 @@ export class DayCardComponent {
     };
   }
 
+  addAction(section: HTMLDetailsElement): void {
+    this.day.actions.push(this.newAction());
+    section.open = true;
+    this.actionChanged();
+  }
+
+  addCollaborationRecord(section: HTMLDetailsElement): void {
+    this.day.collaborationRecords.push({ attrs: {} });
+    section.open = true;
+    this.actionChanged();
+  }
+
   step(): number {
     return stepForResolution(this.config.timeResolution);
   }

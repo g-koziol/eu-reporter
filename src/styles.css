@@ -137,6 +137,9 @@
     .day-range-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
     label { font-size: .82rem; color: var(--muted); display: grid; gap: 4px; }
     details { border: 1px solid var(--line); border-radius: 9px; background: #fff; }
+    details.section-with-add { position: relative; }
+    details.section-with-add > summary { padding-right: 150px; }
+    .section-add { position: absolute; top: 3px; right: 8px; padding: 4px 8px; font-size: .8rem; }
     summary { padding: 9px; cursor: pointer; font-weight: 600; }
     .actions { padding: 0 9px 9px; display: grid; gap: 8px; }
     .action { border: 1px dashed var(--line); border-radius: 8px; padding: 8px; display: grid; gap: 7px; }
