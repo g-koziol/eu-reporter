@@ -7,7 +7,10 @@ test('creates an activity and restores it after reload', async ({ page }) => {
   const day = page.locator('app-day-card article.day:not(.off)').first();
   await expect(day).toBeVisible();
   await day.getByRole('button', { name: '+ Dodaj działanie' }).click();
-  await day.getByPlaceholder('Co zostało wykonane?').fill('Playwright: przygotowanie raportu');
+  const editor = page.getByRole('dialog');
+  await expect(editor.getByRole('heading', { name: 'Dodaj działanie' })).toBeVisible();
+  await editor.getByPlaceholder('Co zostało wykonane?').fill('Playwright: przygotowanie raportu');
+  await editor.getByRole('button', { name: 'Zapisz' }).click();
 
   await expect(day.locator('details summary').filter({ hasText: 'Działania w ciągu dnia' })).toContainText('Działania w ciągu dnia (1)');
   await expect(page.locator('.stat').filter({ hasText: 'Liczba działań' })).toContainText('1');
@@ -16,8 +19,12 @@ test('creates an activity and restores it after reload', async ({ page }) => {
   await page.reload();
 
   const restoredDay = page.locator('app-day-card article.day:not(.off)').first();
-  await expect(restoredDay.getByPlaceholder('Co zostało wykonane?')).toHaveValue('Playwright: przygotowanie raportu');
+  const action = restoredDay.locator('.section-with-add .action').first();
+  await expect(action).toContainText('Playwright: przygotowanie raportu');
+  await action.getByRole('button', { name: 'Edytuj' }).click();
+  await expect(page.getByRole('dialog').getByPlaceholder('Co zostało wykonane?')).toHaveValue('Playwright: przygotowanie raportu');
   await expect(restoredDay.locator('details summary').filter({ hasText: 'Działania w ciągu dnia' })).toContainText('Działania w ciągu dnia (1)');
+  await page.getByRole('dialog').getByRole('button', { name: 'Anuluj' }).click();
 });
 
 
@@ -48,7 +55,7 @@ test('submits batch entries for selected weekdays', async ({ page }) => {
 
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.locator('.stat').filter({ hasText: 'Liczba działań' })).toContainText(String(expectedEntries));
-  await expect(page.locator('app-day-card article.day:not(.off) textarea[placeholder="Co zostało wykonane?"]')).toHaveCount(expectedEntries);
+  await expect(page.locator('app-day-card article.day:not(.off) .section-with-add .action')).toHaveCount(expectedEntries);
 });
 
 test('stores a project dictionary value and selects it from a day field', async ({ page }) => {

@@ -17,6 +17,11 @@ export class DayCardComponent {
   @Output() changed = new EventEmitter<void>();
   @Output() collapsedChange = new EventEmitter<void>();
 
+  editorType: 'action' | 'collaboration' | null = null;
+  actionDraft: any = null;
+  collaborationDraft: any = null;
+  editingIndex: number | null = null;
+
   get day(): any {
     return this.entry.day;
   }
@@ -45,6 +50,10 @@ export class DayCardComponent {
     return this.config.workTypes.find((type: any) => type.id === action.workType)?.attributes || [];
   }
 
+  workTypeName(action: any): string {
+    return this.config.workTypes.find((type: any) => type.id === action.workType)?.name || 'Działanie';
+  }
+
   newAction(): any {
     const type = this.config.workTypes[0];
     const defaults = type?.defaultValues || {};
@@ -63,14 +72,51 @@ export class DayCardComponent {
   }
 
   addAction(section: HTMLDetailsElement): void {
-    this.day.actions.push(this.newAction());
     section.open = true;
-    this.actionChanged();
+    this.openActionEditor();
   }
 
   addCollaborationRecord(section: HTMLDetailsElement): void {
-    this.day.collaborationRecords.push({ attrs: {} });
     section.open = true;
+    this.openCollaborationEditor();
+  }
+
+  editAction(index: number): void {
+    this.openActionEditor(index);
+  }
+
+  editCollaborationRecord(index: number): void {
+    this.openCollaborationEditor(index);
+  }
+
+  removeAction(index: number): void {
+    this.day.actions.splice(index, 1);
+    this.actionChanged();
+  }
+
+  removeCollaborationRecord(index: number): void {
+    this.day.collaborationRecords.splice(index, 1);
+    this.actionChanged();
+  }
+
+  closeEditor(): void {
+    this.editorType = null;
+    this.actionDraft = null;
+    this.collaborationDraft = null;
+    this.editingIndex = null;
+  }
+
+  saveEditor(): void {
+    if (this.editorType === 'action' && this.actionDraft) {
+      if (this.editingIndex === null) this.day.actions.push(this.actionDraft);
+      else this.day.actions[this.editingIndex] = this.actionDraft;
+    } else if (this.editorType === 'collaboration' && this.collaborationDraft) {
+      if (this.editingIndex === null) this.day.collaborationRecords.push(this.collaborationDraft);
+      else this.day.collaborationRecords[this.editingIndex] = this.collaborationDraft;
+    } else {
+      return;
+    }
+    this.closeEditor();
     this.actionChanged();
   }
 
@@ -83,10 +129,10 @@ export class DayCardComponent {
     this.actionChanged();
   }
 
-  actionTypeChanged(action: any): void {
+  actionTypeChanged(action: any, notify = true): void {
     const type = this.config.workTypes.find((item: any) => item.id === action.workType);
     if (!type) {
-      this.actionChanged();
+      if (notify) this.actionChanged();
       return;
     }
     const defaults = type.defaultValues || {};
@@ -98,7 +144,11 @@ export class DayCardComponent {
     }
     action.from ||= roundTime(defaults.from || '', this.config.timeResolution);
     action.to ||= roundTime(defaults.to || '', this.config.timeResolution);
-    this.actionChanged();
+    if (notify) this.actionChanged();
+  }
+
+  changeDraftTime(field: 'from' | 'to', value: string): void {
+    this.actionDraft[field] = roundTime(value, this.config.timeResolution);
   }
 
   workRangeChanged(field: 'workFrom' | 'workTo', value: string): void {
@@ -127,6 +177,20 @@ export class DayCardComponent {
 
   toggle(): void {
     this.collapsedChange.emit();
+  }
+
+  private openActionEditor(index: number | null = null): void {
+    this.editorType = 'action';
+    this.editingIndex = index;
+    const action = index === null ? this.newAction() : this.day.actions[index];
+    this.actionDraft = { ...action, attrs: { ...(action.attrs || {}) } };
+  }
+
+  private openCollaborationEditor(index: number | null = null): void {
+    this.editorType = 'collaboration';
+    this.editingIndex = index;
+    const record = index === null ? { attrs: {} } : this.day.collaborationRecords[index];
+    this.collaborationDraft = { ...record, attrs: { ...(record.attrs || {}) } };
   }
 
   private syncDayRange(): void {

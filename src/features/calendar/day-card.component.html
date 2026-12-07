@@ -69,42 +69,20 @@
         <div class="actions">
           @for (action of day.actions; track $index; let index = $index) {
             <div class="action">
-              <div class="action-top">
-                <label>Typ działania
-                  <select [(ngModel)]="action.workType" (ngModelChange)="actionTypeChanged(action)">
-                    @for (type of config.workTypes; track type.id) {
-                      <option [value]="type.id">{{ type.name }}</option>
-                    }
-                  </select>
-                </label>
-                <label>Od
-                  <input type="time" [ngModel]="action.from" [step]="step()" (ngModelChange)="changeTime(action, 'from', $event)">
-                </label>
-                <label>Do
-                  <input type="time" [ngModel]="action.to" [step]="step()" (ngModelChange)="changeTime(action, 'to', $event)">
-                </label>
-                <button class="danger" type="button" (click)="day.actions.splice(index, 1); actionChanged()">Usuń</button>
+              <div class="record-preview-head">
+                <strong>{{ workTypeName(action) }} · {{ action.from || '—' }}–{{ action.to || '—' }}</strong>
+                <div>
+                  <button type="button" (click)="editAction(index)">Edytuj</button>
+                  <button class="danger" type="button" (click)="removeAction(index)">Usuń</button>
+                </div>
               </div>
-              <label>Opis działania
-                <div class="field-with-autocomplete">
-                  <textarea [(ngModel)]="action.description" placeholder="Co zostało wykonane?" (ngModelChange)="actionChanged()"></textarea>
-                  <app-value-autocomplete [projectId]="projectId" fieldKey="action.description" [value]="action.description || ''" (valueSelected)="action.description = $event; actionChanged()"></app-value-autocomplete>
-                </div>
-              </label>
-              @for (attribute of attributesFor(action); track attribute.id) {
-                <label>{{ attribute.label || attribute.name || attribute.id }}
-                  <div class="field-with-autocomplete">
-                    <textarea [ngModel]="action.attrs?.[attribute.id] || ''" (ngModelChange)="updateActionAttribute(action, attribute.id, $event)"></textarea>
-                    <app-value-autocomplete [projectId]="projectId" [fieldKey]="'action.attribute:' + action.workType + ':' + attribute.id" [value]="action.attrs?.[attribute.id] || ''" (valueSelected)="updateActionAttribute(action, attribute.id, $event)"></app-value-autocomplete>
-                  </div>
-                </label>
-              }
-              <label>Uwagi do działania
-                <div class="field-with-autocomplete">
-                  <textarea [(ngModel)]="action.notes" placeholder="Dodatkowe informacje" (ngModelChange)="actionChanged()"></textarea>
-                  <app-value-autocomplete [projectId]="projectId" fieldKey="action.notes" [value]="action.notes || ''" (valueSelected)="action.notes = $event; actionChanged()"></app-value-autocomplete>
-                </div>
-              </label>
+              <div class="record-preview">
+                <div><strong>Opis działania</strong><span>{{ action.description || '—' }}</span></div>
+                @for (attribute of attributesFor(action); track attribute.id) {
+                  <div><strong>{{ attribute.label || attribute.name || attribute.id }}</strong><span>{{ action.attrs?.[attribute.id] || '—' }}</span></div>
+                }
+                <div><strong>Uwagi do działania</strong><span>{{ action.notes || '—' }}</span></div>
+              </div>
               <div class="small">Czas działania: {{ actionDuration(action) }}</div>
             </div>
           }
@@ -117,22 +95,95 @@
         <div class="actions">
           @for (record of day.collaborationRecords; track $index; let index = $index) {
             <div class="action">
-              <div class="row2">
-                <div class="small">Rekord współpracy {{ index + 1 }}</div>
-                <button class="danger" type="button" (click)="day.collaborationRecords.splice(index, 1); actionChanged()">Usuń</button>
+              <div class="record-preview-head">
+                <strong>Rekord współpracy {{ index + 1 }}</strong>
+                <div>
+                  <button type="button" (click)="editCollaborationRecord(index)">Edytuj</button>
+                  <button class="danger" type="button" (click)="removeCollaborationRecord(index)">Usuń</button>
+                </div>
               </div>
-              @for (attribute of collaborationAttributes; track attribute.id) {
-                <label>{{ attribute.label || attribute.name || attribute.id }}
-                  <div class="field-with-autocomplete">
-                    <textarea [ngModel]="record.attrs?.[attribute.id] || ''" (ngModelChange)="updateCollaborationAttribute(record, attribute.id, $event)"></textarea>
-                    <app-value-autocomplete [projectId]="projectId" [fieldKey]="'collaboration.attribute:' + attribute.id" [value]="record.attrs?.[attribute.id] || ''" (valueSelected)="updateCollaborationAttribute(record, attribute.id, $event)"></app-value-autocomplete>
-                  </div>
-                </label>
-              }
+              <div class="record-preview">
+                @for (attribute of collaborationAttributes; track attribute.id) {
+                  <div><strong>{{ attribute.label || attribute.name || attribute.id }}</strong><span>{{ record.attrs?.[attribute.id] || '—' }}</span></div>
+                }
+              </div>
             </div>
           }
         </div>
       </details>
+    </div>
+  }
+
+  @if (editorType === 'action' && actionDraft) {
+    <div class="modal" (click)="closeEditor()">
+      <div class="modal-panel record-editor-panel" role="dialog" aria-modal="true" aria-labelledby="record-editor-title" (click)="$event.stopPropagation()" (keydown.escape)="closeEditor()">
+        <div class="modal-head">
+          <div class="small">Działania w ciągu dnia</div>
+          <button type="button" aria-label="Zamknij" (click)="closeEditor()">✕</button>
+        </div>
+        <h3 id="record-editor-title">{{ editingIndex === null ? 'Dodaj działanie' : 'Edytuj działanie' }}</h3>
+        <div class="record-editor-fields">
+          <div class="action-top">
+            <label>Typ działania
+              <select [ngModel]="actionDraft.workType" (ngModelChange)="actionDraft.workType = $event; actionTypeChanged(actionDraft, false)">
+                @for (type of config.workTypes; track type.id) {
+                  <option [value]="type.id">{{ type.name }}</option>
+                }
+              </select>
+            </label>
+            <label>Od
+              <input type="time" [ngModel]="actionDraft.from" [step]="step()" (ngModelChange)="changeDraftTime('from', $event)">
+            </label>
+            <label>Do
+              <input type="time" [ngModel]="actionDraft.to" [step]="step()" (ngModelChange)="changeDraftTime('to', $event)">
+            </label>
+          </div>
+          <label>Opis działania
+            <div class="field-with-autocomplete">
+              <textarea [(ngModel)]="actionDraft.description" placeholder="Co zostało wykonane?"></textarea>
+              <app-value-autocomplete [projectId]="projectId" fieldKey="action.description" [value]="actionDraft.description || ''" (valueSelected)="actionDraft.description = $event"></app-value-autocomplete>
+            </div>
+          </label>
+          @for (attribute of attributesFor(actionDraft); track attribute.id) {
+            <label>{{ attribute.label || attribute.name || attribute.id }}
+              <div class="field-with-autocomplete">
+                <textarea [(ngModel)]="actionDraft.attrs[attribute.id]"></textarea>
+                <app-value-autocomplete [projectId]="projectId" [fieldKey]="'action.attribute:' + actionDraft.workType + ':' + attribute.id" [value]="actionDraft.attrs[attribute.id] || ''" (valueSelected)="actionDraft.attrs[attribute.id] = $event"></app-value-autocomplete>
+              </div>
+            </label>
+          }
+          <label>Uwagi do działania
+            <div class="field-with-autocomplete">
+              <textarea [(ngModel)]="actionDraft.notes" placeholder="Dodatkowe informacje"></textarea>
+              <app-value-autocomplete [projectId]="projectId" fieldKey="action.notes" [value]="actionDraft.notes || ''" (valueSelected)="actionDraft.notes = $event"></app-value-autocomplete>
+            </div>
+          </label>
+        </div>
+        <div class="modal-actions"><button type="button" (click)="closeEditor()">Anuluj</button><button type="button" class="primary" (click)="saveEditor()">Zapisz</button></div>
+      </div>
+    </div>
+  }
+
+  @if (editorType === 'collaboration' && collaborationDraft) {
+    <div class="modal" (click)="closeEditor()">
+      <div class="modal-panel record-editor-panel" role="dialog" aria-modal="true" aria-labelledby="record-editor-title" (click)="$event.stopPropagation()" (keydown.escape)="closeEditor()">
+        <div class="modal-head">
+          <div class="small">{{ config.collaborationRecords?.title || 'Współpraca z osobami' }}</div>
+          <button type="button" aria-label="Zamknij" (click)="closeEditor()">✕</button>
+        </div>
+        <h3 id="record-editor-title">{{ editingIndex === null ? 'Dodaj rekord' : 'Edytuj rekord' }}</h3>
+        <div class="record-editor-fields">
+          @for (attribute of collaborationAttributes; track attribute.id) {
+            <label>{{ attribute.label || attribute.name || attribute.id }}
+              <div class="field-with-autocomplete">
+                <textarea [(ngModel)]="collaborationDraft.attrs[attribute.id]"></textarea>
+                <app-value-autocomplete [projectId]="projectId" [fieldKey]="'collaboration.attribute:' + attribute.id" [value]="collaborationDraft.attrs[attribute.id] || ''" (valueSelected)="collaborationDraft.attrs[attribute.id] = $event"></app-value-autocomplete>
+              </div>
+            </label>
+          }
+        </div>
+        <div class="modal-actions"><button type="button" (click)="closeEditor()">Anuluj</button><button type="button" class="primary" (click)="saveEditor()">Zapisz</button></div>
+      </div>
     </div>
   }
 </article>
