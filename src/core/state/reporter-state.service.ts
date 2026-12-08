@@ -169,7 +169,7 @@ export class ReporterStateService {
             profile?.config?.collaborationRecords?.attributes ||
             this.config.global?.collaborationRecords?.attributes ||
             [];
-          const personField = attributes.find((attribute: any) => attribute.type === 'person')?.id || 'participant';
+          const personField = attributes.find((attribute: any) => attribute.type === 'participant' || attribute.type === 'person')?.id || 'participant';
           for (const day of Object.values((bucket as any)?.days || {})) {
             for (const record of (day as any)?.collaborationRecords || []) {
               const name = names.get(record.personId);

@@ -33,4 +33,12 @@ describe('OwnerSettingsComponent', () => {
     expect(fixture.componentInstance.builtinField('area')).toBe(true);
     expect(fixture.componentInstance.builtinField('custom')).toBe(false);
   });
+
+  it('allows collaboration attributes to use the participant selector type', () => {
+    const participantType = [...fixture.nativeElement.querySelectorAll('select')]
+      .find((select: HTMLSelectElement) => [...select.options].some((option) => option.value === 'participant')) as HTMLSelectElement;
+
+    expect(participantType).toBeDefined();
+    expect([...participantType.options].some((option) => option.value === 'participant' && option.textContent?.trim() === 'Uczestnik')).toBe(true);
+  });
 });

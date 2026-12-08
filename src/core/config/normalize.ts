@@ -26,7 +26,7 @@ function asRecord(value: unknown): LooseRecord | null {
 }
 
 function attributeType(value: unknown): WorkAttribute['type'] {
-  return value === 'person' || value === 'list' || value === 'time-range' ? value : 'textarea';
+  return value === 'person' || value === 'participant' || value === 'list' || value === 'time-range' ? value : 'textarea';
 }
 
 function normalizeWorkTypes(value: unknown): WorkType[] {
