@@ -46,10 +46,10 @@
         } @empty { <div class="small">Brak zapisanej historii lokalizacji.</div> }
       </div>
     </details>
-    <details>
+    <details class="person-collaboration-history">
       <summary>Historia współpracy ({{ collaborations.length }})</summary>
       <div class="actions">
-        @for (item of collaborations.slice(0, historySize); track $index) {
+        @for (item of collaborations; track $index) {
           <details class="person-history-entry">
             <summary><time>{{ item.date | date:'dd.MM.yyyy' }}</time> · {{ item.projectName || item.projectId }}</summary>
             <div class="person-detail-grid">
