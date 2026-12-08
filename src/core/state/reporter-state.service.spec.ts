@@ -70,4 +70,21 @@ describe('ReporterStateService', () => {
     expect(() => state.replaceDatabase(incoming)).not.toThrow();
     expect(state.dayFor(`${state.currentMonth}-01`).actions).toEqual([]);
   });
+
+  it('normalizes partial people records during JSON database imports', () => {
+    state.replaceDatabase({
+      config: state.config,
+      months: {},
+      people: [{ id: 'person-1', firstName: 'Anna', lastName: 'Kowalska' }]
+    });
+
+    expect(state.db.people[0]).toMatchObject({
+      id: 'person-1',
+      firstName: 'Anna',
+      lastName: 'Kowalska',
+      nationalId: '',
+      location: '',
+      locationHistory: []
+    });
+  });
 });

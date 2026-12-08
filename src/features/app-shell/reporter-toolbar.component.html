@@ -2,17 +2,16 @@
   <div class="wrap">
     <div class="toolbar">
       <strong>{{ labels.title }}</strong>
-      <button class="page-info-btn" type="button" aria-label="Pokaż informacje o stronie" (click)="pageInfoRequested.emit()">i</button>
       <label style="width:auto">{{ labels.month }}
-        <input type="month" style="width:auto" [ngModel]="currentMonth" (ngModelChange)="monthChanged.emit($event)">
+        <input class="toolbar-selector" type="month" [ngModel]="currentMonth" (ngModelChange)="monthChanged.emit($event)">
       </label>
       <label style="width:auto">{{ labels.profile }}
-        <select style="width:auto" [ngModel]="selectedProfileId" (ngModelChange)="profileChanged.emit($event)">
+        <select class="toolbar-selector" [ngModel]="selectedProfileId" (ngModelChange)="profileChanged.emit($event)">
           @for (profile of profiles; track profile.id) { <option [value]="profile.id">{{ profile.name }}</option> }
         </select>
       </label>
       <label style="width:auto">{{ labels.project }}
-        <select style="width:auto" [ngModel]="selectedProjectId" (ngModelChange)="projectChanged.emit($event)">
+        <select class="toolbar-selector" [ngModel]="selectedProjectId" (ngModelChange)="projectChanged.emit($event)">
           @for (project of projects; track project.id) { <option [value]="project.id">{{ project.name }}</option> }
         </select>
       </label>
@@ -22,6 +21,7 @@
           <div class="toolbar-menu-panel" role="menu" aria-label="Dodatkowe opcje">
             <button type="button" (click)="configure()">{{ labels.config }}</button>
             <button type="button" (click)="openDictionaries()">Słowniki</button>
+            <button type="button" (click)="optionsOpen = false; peopleRequested.emit()">Ewidencja osób</button>
             <button type="button" (click)="exportJsonRequested.emit()">{{ labels.exportJson }}</button>
             <button type="button" (click)="exportPdfRequested.emit()">{{ labels.exportPdf }}</button>
             <label class="btn">{{ labels.importJson }}
@@ -31,6 +31,7 @@
           </div>
         }
       </div>
+      <button class="page-info-btn" type="button" aria-label="Pokaż informacje o stronie" (click)="pageInfoRequested.emit()">i</button>
     </div>
     <div [class.limit-over]="totalMinutes > targetHours * 60">
       <div class="stats">

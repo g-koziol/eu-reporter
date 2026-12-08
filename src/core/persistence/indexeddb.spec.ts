@@ -60,6 +60,71 @@ describe('IndexedDB persistence', () => {
     database.close();
   });
 
+  it('persists the shared people registry and its list configuration', async () => {
+    const indexedDB = new IDBFactory();
+    const databaseName = 'people-registry-test';
+    const source = {
+      version: 1,
+      config: createDefaultConfig(),
+      months: {},
+      people: [{
+        id: 'person-1',
+        firstName: 'Anna',
+        lastName: 'Kowalska',
+        nationalId: '',
+        phone: '',
+        diseases: '',
+        medications: '',
+        location: 'Warszawa',
+        locationHistory: [{ location: 'Warszawa', changedAt: '2026-01-01T00:00:00.000Z' }]
+      }],
+      peopleConfig: { listAttributes: ['lastName', 'firstName', 'phone'], historySize: 20 }
+    };
+
+    await saveDb(source, { indexedDB, databaseName });
+    const restored = await loadDb({ indexedDB, databaseName });
+
+    expect(restored.people).toEqual(source.people);
+    expect(restored.peopleConfig).toEqual(source.peopleConfig);
+  });
+
+  it('maps legacy contact fields into the new participant, place, and description fields', async () => {
+    const indexedDB = new IDBFactory();
+    const databaseName = 'legacy-contact-fields-test';
+    const config = createDefaultConfig();
+    const source = {
+      version: 1,
+      config,
+      months: {
+        '2026-01': {
+          [config.defaultProfileId]: {
+            [config.defaultProjectId]: {
+              days: {
+                '2026-01-02': {
+                  collaborationRecords: [{
+                    attrs: { person: 'Anna Kowalska', institution: 'Biuro', topic: 'Spotkanie', notes: 'Zachować' }
+                  }]
+                }
+              }
+            }
+          }
+        }
+      }
+    };
+
+    await saveDb(source, { indexedDB, databaseName });
+    const restored = await loadDb({ indexedDB, databaseName });
+    const record = (restored.months['2026-01'] as any)[config.defaultProfileId][config.defaultProjectId].days['2026-01-02'].collaborationRecords[0];
+
+    expect(record.attrs).toMatchObject({
+      person: 'Anna Kowalska',
+      participant: 'Anna Kowalska',
+      contactPlace: 'Biuro',
+      description: 'Spotkanie',
+      notes: 'Zachować'
+    });
+  });
+
   it('stores dictionary values by project and field key', async () => {
     const indexedDB = new IDBFactory();
     const databaseName = 'dictionaries-test';

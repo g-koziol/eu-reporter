@@ -32,7 +32,7 @@ describe('DayCardComponent', () => {
   it('renders the day label and calculated duration', () => {
     const text = fixture.nativeElement.textContent as string;
 
-    expect(text).toContain('Pon 02');
+    expect(text).toContain('Pon 02.11');
     expect(text).toContain('1:30 h');
   });
 
@@ -47,7 +47,7 @@ describe('DayCardComponent', () => {
   it('groups day attributes in a collapsible details section', () => {
     const section = fixture.nativeElement.querySelector('.day-details') as HTMLDetailsElement;
 
-    expect(section.open).toBe(true);
+    expect(section.open).toBe(false);
     expect(section.querySelector('summary')?.textContent).toContain('Szczegóły dnia');
     expect(section.querySelector('input[type="time"]')).not.toBeNull();
     expect(fixture.nativeElement.querySelector('.day-body > .day-range-row')).toBeNull();

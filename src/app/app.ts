@@ -5,6 +5,7 @@ import { BatchEntryDialogComponent, type BatchEntryRequest } from '../features/b
 import { CalendarViewComponent } from '../features/calendar/calendar-view.component';
 import { ConfigurationPageComponent } from '../features/configuration/configuration-page.component';
 import { DictionariesPageComponent } from '../features/dictionaries/dictionaries-page.component';
+import { PeopleRegistryPageComponent } from '../features/people/people-registry-page.component';
 import { ReporterToolbarComponent } from '../features/app-shell/reporter-toolbar.component';
 import { PageInfoDialogComponent } from '../shared/components/page-info-dialog.component';
 import { DEFAULT_VERSION } from '../core/config/defaults.js';
@@ -14,7 +15,7 @@ import { ReporterStateService } from '../core/state/reporter-state.service';
 import { iso } from '../shared/utils/time.js';
 
 @Component({
-  imports: [CommonModule, FormsModule, BatchEntryDialogComponent, CalendarViewComponent, ConfigurationPageComponent, DictionariesPageComponent, PageInfoDialogComponent, ReporterToolbarComponent],
+  imports: [CommonModule, FormsModule, BatchEntryDialogComponent, CalendarViewComponent, ConfigurationPageComponent, DictionariesPageComponent, PeopleRegistryPageComponent, PageInfoDialogComponent, ReporterToolbarComponent],
   selector: 'app-root',
   templateUrl: './app.html',
 })
@@ -28,6 +29,7 @@ export class App implements OnInit {
   readonly loadError = signal('');
   configOpen = false;
   dictionariesOpen = false;
+  peopleOpen = false;
   pageInfoOpen = false;
   batchOpen = false;
   readonly today = iso(new Date());
@@ -121,6 +123,18 @@ export class App implements OnInit {
     return this.state.pageInfo;
   }
 
+  get people(): any[] {
+    return this.db.people || [];
+  }
+
+  get peopleConfig(): any {
+    return this.db.peopleConfig || { listAttributes: ['lastName', 'firstName'], historySize: 10 };
+  }
+
+  get collaborationHistory(): any[] {
+    return this.state.allCollaborationHistory;
+  }
+
   dayFor(dateKey: string): any {
     return this.state.dayFor(dateKey);
   }
@@ -150,7 +164,20 @@ export class App implements OnInit {
 
   openDictionaries(): void {
     this.configOpen = false;
+    this.peopleOpen = false;
     this.dictionariesOpen = true;
+  }
+
+  openPeople(): void {
+    this.configOpen = false;
+    this.dictionariesOpen = false;
+    this.peopleOpen = true;
+  }
+
+  updatePeople(event: { people: any[]; config: any }): void {
+    this.db.people = event.people;
+    this.db.peopleConfig = event.config;
+    this.persist();
   }
 
   applyBatch(request: BatchEntryRequest): void {

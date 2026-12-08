@@ -14,7 +14,7 @@ import {
 } from '../config/defaults.js';
 import { normalizeConfig } from '../config/normalize.js';
 import { getDefaultDayShape } from '../../features/calendar/calendar.js';
-import { loadAllProjectDictionaries, loadDb, replaceAllProjectDictionaries, saveDb } from '../persistence/indexeddb.js';
+import { loadAllProjectDictionaries, loadDb, migrateLegacyContactParticipants, normalizePeopleRecords, replaceAllProjectDictionaries, saveDb } from '../persistence/indexeddb.js';
 import { actionMinutes, iso, monthGrid, normalizeResolution, roundTime, timeToMin, ym } from '../../shared/utils/time.js';
 
 const WEEKDAYS = ['Pon', 'Wt', 'Śr', 'Czw', 'Pt', 'Sob', 'Nd'];
@@ -137,6 +137,27 @@ export class ReporterStateService {
     return { ...defaultPageInfo(), ...(this.config.pageInfo || {}) };
   }
 
+  collaborationHistory(personId: string): any[] {
+    return this.allCollaborationHistory.filter((item) => item.record.personId === personId);
+  }
+
+  get allCollaborationHistory(): any[] {
+    const history: any[] = [];
+    for (const [month, profiles] of Object.entries(this.db.months || {})) {
+      for (const [profileId, projects] of Object.entries(profiles as Record<string, any>)) {
+        for (const [projectId, bucket] of Object.entries(projects || {})) {
+          for (const [date, day] of Object.entries((bucket as any)?.days || {})) {
+            for (const record of (day as any)?.collaborationRecords || []) {
+              const projectName = this.config.projects.find((project: any) => project.id === projectId)?.name || projectId;
+              history.push({ month, profileId, projectId, projectName, date, record });
+            }
+          }
+        }
+      }
+    }
+    return history.sort((left, right) => right.date.localeCompare(left.date));
+  }
+
   dayFor(dateKey: string): any {
     if (dateKey.slice(0, 7) !== this.currentMonth) return getDefaultDayShape(this.effectiveConfig);
     const bucket = this.getMonthBucket();
@@ -211,8 +232,23 @@ export class ReporterStateService {
   }
 
   replaceDatabase(incoming: any): void {
-    const months = validateMonths(incoming.months);
-    this.db = { version: DEFAULT_VERSION, config: normalizeConfig(incoming.config || incoming), months };
+    const months = migrateLegacyContactParticipants(JSON.parse(JSON.stringify(validateMonths(incoming.months))));
+    const validListAttributes = ['lastName', 'firstName', 'nationalId', 'phone', 'location'];
+    const people = normalizePeopleRecords(incoming.people);
+    const incomingPeopleConfig = incoming.peopleConfig && typeof incoming.peopleConfig === 'object' ? incoming.peopleConfig : {};
+    const historySize = Number(incomingPeopleConfig.historySize);
+    this.db = {
+      version: DEFAULT_VERSION,
+      config: normalizeConfig(incoming.config || incoming),
+      months,
+      people,
+      peopleConfig: {
+        listAttributes: Array.isArray(incomingPeopleConfig.listAttributes)
+          ? incomingPeopleConfig.listAttributes.filter((attribute: string) => validListAttributes.includes(attribute))
+          : ['lastName', 'firstName'],
+        historySize: Number.isFinite(historySize) ? Math.min(100, Math.max(1, Math.round(historySize))) : 10
+      }
+    };
     this.selectedProfileId = this.config.defaultProfileId || this.config.profiles[0]?.id || null;
     this.selectedProjectId = this.config.defaultProjectId || this.config.projects[0]?.id || null;
     this.refreshMonth();
@@ -283,5 +319,11 @@ export class ReporterStateService {
 
 function createDefaultDb(): any {
   const config = createDefaultConfig();
-  return { version: DEFAULT_VERSION, config, months: {} };
+  return {
+    version: DEFAULT_VERSION,
+    config,
+    months: {},
+    people: [],
+    peopleConfig: { listAttributes: ['lastName', 'firstName'], historySize: 10 }
+  };
 }

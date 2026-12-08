@@ -3,7 +3,7 @@
     <h2>{{ labels.config }}</h2>
     <button class="primary" type="button" (click)="closed.emit()">{{ labels.backToCalendar }}</button>
   </div>
-  <details class="config-group" open>
+  <details class="config-group">
     <summary>{{ labels.globalSettings }}</summary>
     <div class="config-group-body">
       <div class="row2">
@@ -40,7 +40,7 @@
     </div>
   </details>
 
-  <details class="config-group" open>
+  <details class="config-group">
     <summary>{{ labels.labelSectionTitle }}</summary>
     <div class="config-group-body">
       <div class="small">{{ labels.labelHints }}</div>
@@ -50,7 +50,7 @@
     </div>
   </details>
 
-  <details class="config-group" open>
+  <details class="config-group">
     <summary>{{ pageInfo.title || labels.pageInfoTitle }}</summary>
     <div class="config-group-body">
       <label>Tytuł sekcji<input [(ngModel)]="pageInfo.title" (ngModelChange)="changed.emit()"></label>
@@ -72,7 +72,7 @@
     </div>
   </details>
 
-  <details class="config-group" open>
+  <details class="config-group">
     <summary>{{ labels.profileSettings }}</summary>
     <div class="config-group-body">
       @for (profile of config.profiles; track profile.id) {
@@ -82,7 +82,7 @@
     </div>
   </details>
 
-  <details class="config-group" open>
+  <details class="config-group">
     <summary>{{ labels.projectSettings }}</summary>
     <div class="config-group-body">
       @for (project of config.projects; track project.id) {

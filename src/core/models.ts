@@ -4,7 +4,7 @@ export interface WorkAttribute {
   id: string;
   label: string;
   name?: string;
-  type: 'textarea';
+  type: 'textarea' | 'person' | 'list' | 'time-range';
   defaultValue: string;
 }
 
@@ -105,6 +105,25 @@ export interface AppDatabase {
   version: number;
   config: AppConfig;
   months: Record<string, unknown>;
+  people?: PersonRecord[];
+  peopleConfig?: PeopleRegistryConfig;
+}
+
+export interface PersonRecord {
+  id: string;
+  firstName: string;
+  lastName: string;
+  nationalId: string;
+  phone: string;
+  diseases: string;
+  medications: string;
+  location: string;
+  locationHistory: Array<{ location: string; changedAt: string }>;
+}
+
+export interface PeopleRegistryConfig {
+  listAttributes: string[];
+  historySize: number;
 }
 
 export interface ProjectDictionary {

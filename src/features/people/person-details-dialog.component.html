@@ -1,0 +1,69 @@
+<div class="modal" (click)="closed.emit()">
+  <div class="modal-panel person-dialog" role="dialog" aria-modal="true" aria-labelledby="person-title" (click)="$event.stopPropagation()" (keydown.escape)="closed.emit()">
+    <div class="modal-head">
+      <h2 id="person-title">{{ draft.lastName }} {{ draft.firstName }}</h2>
+      <button type="button" aria-label="Zamknij" (click)="closed.emit()">✕</button>
+    </div>
+    <details>
+      <summary>Szczegóły @if (draft.nationalId || draft.phone || draft.location) { <span class="section-indicator">●</span> }</summary>
+      @if (editing) {
+        <div class="actions">
+          <label>Imię *<input required [(ngModel)]="draft.firstName"></label>
+          <label>Nazwisko *<input required [(ngModel)]="draft.lastName"></label>
+          <label>Pesel<input [(ngModel)]="draft.nationalId"></label>
+          <label>Numer telefonu<input type="tel" [(ngModel)]="draft.phone"></label>
+          <label>Ostatnio znane miejsce przebywania<input [(ngModel)]="draft.location"></label>
+        </div>
+      } @else {
+        <div class="person-detail-grid">
+          <div><strong>Imię</strong><span>{{ draft.firstName }}</span></div>
+          <div><strong>Nazwisko</strong><span>{{ draft.lastName }}</span></div>
+          <div><strong>Pesel</strong><span>{{ draft.nationalId || '—' }}</span></div>
+          <div><strong>Numer telefonu</strong><span>{{ draft.phone || '—' }}</span></div>
+          <div><strong>Ostatnio znane miejsce przebywania</strong><span>{{ draft.location || '—' }}</span></div>
+        </div>
+      }
+    </details>
+    <details>
+      <summary>Informacje Medyczne @if (hasMedicalInfo) { <span class="section-indicator">●</span> }</summary>
+      @if (editing) {
+        <div class="actions">
+          <label>Choroby<textarea [(ngModel)]="draft.diseases"></textarea></label>
+          <label>Leki<textarea [(ngModel)]="draft.medications"></textarea></label>
+        </div>
+      } @else {
+        <div class="person-detail-grid">
+          <div><strong>Choroby</strong><span>{{ draft.diseases || '—' }}</span></div>
+          <div><strong>Leki</strong><span>{{ draft.medications || '—' }}</span></div>
+        </div>
+      }
+    </details>
+    <details>
+      <summary>Historia lokalizacji ({{ draft.locationHistory.length }})</summary>
+      <div class="actions">
+        @for (change of draft.locationHistory.slice(-historySize).reverse(); track $index) {
+          <div class="person-history-row"><time>{{ change.changedAt | date:'dd.MM.yyyy HH:mm' }}</time><span>{{ change.location || 'Nieznane miejsce' }}</span></div>
+        } @empty { <div class="small">Brak zapisanej historii lokalizacji.</div> }
+      </div>
+    </details>
+    <details>
+      <summary>Historia współpracy ({{ collaborations.length }})</summary>
+      <div class="actions">
+        @for (item of collaborations.slice(0, historySize); track item.date + item.projectId) {
+          <div class="person-history-row">
+            <time>{{ item.date | date:'dd.MM.yyyy' }}</time>
+            <span>{{ item.record.attrs?.description || item.record.attrs?.support || 'Wpis w wykazie kontaktów' }} · {{ item.projectName || item.projectId }}</span>
+          </div>
+        } @empty { <div class="small">Brak zapisanej historii współpracy.</div> }
+      </div>
+    </details>
+    <div class="modal-actions">
+      <button type="button" (click)="closed.emit()">{{ editing ? 'Anuluj' : 'Zamknij' }}</button>
+      @if (editing) {
+        <button type="button" class="primary" [disabled]="!draft.firstName.trim() || !draft.lastName.trim()" (click)="save()">Zapisz</button>
+      } @else {
+        <button type="button" class="primary" (click)="editing = true">Edytuj</button>
+      }
+    </div>
+  </div>
+</div>

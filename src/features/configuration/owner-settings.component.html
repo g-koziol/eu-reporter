@@ -1,4 +1,4 @@
-<details class="config-group" open>
+<details class="config-group">
   <summary>{{ kind === 'profile' ? 'Profil' : 'Projekt' }}: {{ owner.name }}</summary>
   <div class="config-group-body">
     <label>Nazwa<input [(ngModel)]="owner.name" (ngModelChange)="changed.emit()"></label>

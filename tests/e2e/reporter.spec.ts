@@ -6,7 +6,9 @@ test('creates an activity and restores it after reload', async ({ page }) => {
 
   const day = page.locator('app-day-card article.day:not(.off)').first();
   await expect(day).toBeVisible();
-  await day.getByRole('button', { name: '+ Dodaj działanie' }).click();
+  const actionSection = day.locator('.section-with-add').first();
+  await actionSection.locator('summary').click();
+  await actionSection.getByRole('button', { name: '+ Dodaj działanie' }).click();
   const editor = page.getByRole('dialog');
   await expect(editor.getByRole('heading', { name: 'Dodaj działanie' })).toBeVisible();
   await editor.getByPlaceholder('Co zostało wykonane?').fill('Playwright: przygotowanie raportu');
@@ -19,6 +21,8 @@ test('creates an activity and restores it after reload', async ({ page }) => {
   await page.reload();
 
   const restoredDay = page.locator('app-day-card article.day:not(.off)').first();
+  const restoredActions = restoredDay.locator('.section-with-add').first();
+  await restoredActions.locator('summary').click();
   const action = restoredDay.locator('.section-with-add .action').first();
   await expect(action).toContainText('Playwright: przygotowanie raportu');
   await action.getByRole('button', { name: 'Edytuj' }).click();
@@ -33,6 +37,7 @@ test('adds a profile from the configuration page', async ({ page }) => {
   await page.getByRole('button', { name: '⋯' }).click();
   await page.getByRole('button', { name: 'Konfiguracja' }).click();
 
+  await page.getByText('Profile', { exact: true }).click();
   await page.getByRole('button', { name: /Dodaj profil/ }).click();
 
   const profileSelect = page.locator('app-reporter-toolbar select').first();
@@ -70,14 +75,19 @@ test('stores a project dictionary value and selects it from a day field', async 
   await page.getByRole('button', { name: 'Dodaj słownik' }).click();
   await page.getByPlaceholder('Nowa wartość').fill('Placówka szkolna');
   await page.getByRole('button', { name: 'Dodaj wartość' }).click();
-  const savedValue = page.locator('.dictionary-value-row input').first();
+  const savedValueRow = page.locator('.dictionary-value-row').filter({
+    has: page.getByRole('button', { name: 'Zapisz' })
+  });
+  const savedValue = savedValueRow.locator('input');
   await expect(savedValue).toHaveValue('Placówka szkolna');
   await savedValue.fill('Wsparcie w szkole');
-  await page.locator('.dictionary-value-row button').filter({ hasText: 'Zapisz' }).click();
   await expect(savedValue).toHaveValue('Wsparcie w szkole');
+  await savedValueRow.getByRole('button', { name: 'Zapisz' }).click();
+  await expect(savedValueRow.locator('input')).toHaveValue('Wsparcie w szkole');
 
   await page.getByRole('button', { name: 'Powrót do kalendarza' }).click();
   const day = page.locator('app-day-card article.day:not(.off)').first();
+  await day.locator('.day-details summary').click();
   await day.getByRole('button', { name: 'Otwórz słownik dla pola day.area' }).click();
   await page.getByRole('searchbox', { name: 'Szukaj zapisanych wartości' }).fill('szkol');
   await page.getByRole('button', { name: 'Wsparcie w szkole' }).click();
@@ -96,6 +106,35 @@ test('stores a project dictionary value and selects it from a day field', async 
     values: ['Wsparcie w szkole']
   });
   expect(pageErrors).toEqual([]);
+});
+
+test('links a contact entry to the shared people registry and shows its history', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: '⋯' }).click();
+  await page.getByRole('button', { name: 'Ewidencja osób' }).click();
+  await page.getByRole('button', { name: '+ Dodaj osobę' }).click();
+  const personDialog = page.getByRole('dialog');
+  await personDialog.getByText('Szczegóły', { exact: true }).click();
+  await personDialog.getByLabel('Imię *').fill('Anna');
+  await personDialog.getByLabel('Nazwisko *').fill('Kowalska');
+  await personDialog.getByRole('button', { name: 'Zapisz' }).click();
+  await personDialog.locator('.modal-head button').click();
+  await page.getByRole('button', { name: 'Powrót do kalendarza' }).click();
+
+  const day = page.locator('app-day-card article.day:not(.off)').first();
+  const contactSection = day.locator('.section-with-add').nth(1);
+  await contactSection.locator('summary').click();
+  await contactSection.getByRole('button', { name: '+ Dodaj rekord' }).click();
+  const contactDialog = page.getByRole('dialog');
+  await contactDialog.getByRole('combobox', { name: 'Imię i nazwisko Uczestnika/czki' }).fill('Anna Kowalska');
+  await contactDialog.getByRole('button', { name: 'Zapisz' }).click();
+  await expect(contactSection).toContainText('Anna Kowalska');
+
+  await page.getByRole('button', { name: '⋯' }).click();
+  await page.getByRole('button', { name: 'Ewidencja osób' }).click();
+  await page.getByRole('button', { name: 'Kowalska Anna' }).click();
+  await page.getByText('Historia współpracy (1)', { exact: true }).click();
+  await expect(page.getByText('Wpis w wykazie kontaktów')).toBeVisible();
 });
 
 test('rejects malformed JSON imports without crashing the calendar', async ({ page }) => {

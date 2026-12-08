@@ -25,6 +25,8 @@ describe('ReporterToolbarComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('1:30 h');
     expect(fixture.nativeElement.querySelector('input[type="month"]').value).toBe('2026-11');
     expect(fixture.nativeElement.querySelectorAll('select option')).toHaveLength(2);
+    expect(fixture.nativeElement.querySelectorAll('.toolbar-selector')).toHaveLength(3);
+    expect(fixture.nativeElement.querySelector('.page-info-btn').compareDocumentPosition(fixture.nativeElement.querySelector('.toolbar-menu')) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
   });
 
   it('emits a configuration request from the options menu', () => {
@@ -50,5 +52,17 @@ describe('ReporterToolbarComponent', () => {
 
     expect(fixture.componentInstance.optionsOpen).toBe(false);
     outsideButton.remove();
+  });
+
+  it('emits a people registry request from the options menu', () => {
+    const requested = vi.fn();
+    fixture.componentInstance.peopleRequested.subscribe(requested);
+    fixture.nativeElement.querySelector('.toolbar-menu > button').click();
+    fixture.detectChanges();
+    [...fixture.nativeElement.querySelectorAll('.toolbar-menu-panel button')]
+      .find((button: HTMLButtonElement) => button.textContent?.includes('Ewidencja osób'))
+      ?.click();
+
+    expect(requested).toHaveBeenCalledOnce();
   });
 });

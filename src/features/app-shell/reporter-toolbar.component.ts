@@ -21,6 +21,7 @@ export class ReporterToolbarComponent {
   @Input() totalActions = 0;
   @Input() progress = 0;
   @Output() pageInfoRequested = new EventEmitter<void>();
+  @Output() peopleRequested = new EventEmitter<void>();
   @Output() monthChanged = new EventEmitter<string>();
   @Output() profileChanged = new EventEmitter<string>();
   @Output() projectChanged = new EventEmitter<string>();
