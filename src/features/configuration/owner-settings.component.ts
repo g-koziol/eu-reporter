@@ -53,6 +53,15 @@ export class OwnerSettingsComponent {
     this.changed.emit();
   }
 
+  listOptionsText(attribute: any): string {
+    return Array.isArray(attribute.options) ? attribute.options.join('\n') : '';
+  }
+
+  updateListOptions(attribute: any, value: string): void {
+    attribute.options = [...new Set(value.split(/\r?\n/).map((option) => option.trim()).filter(Boolean))];
+    this.changed.emit();
+  }
+
   removeItem(items: any[], index: number): void {
     items.splice(index, 1);
     this.changed.emit();

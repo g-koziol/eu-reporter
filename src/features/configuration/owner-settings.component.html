@@ -64,6 +64,9 @@
           </select>
         </label>
         <label>Wartość domyślna<textarea [(ngModel)]="attribute.defaultValue" (ngModelChange)="changed.emit()"></textarea></label>
+        @if (attribute.type === 'list') {
+          <label>Opcje listy (jedna na wiersz)<textarea [value]="listOptionsText(attribute)" (input)="updateListOptions(attribute, $any($event.target).value)"></textarea></label>
+        }
         <button class="danger" type="button" (click)="removeItem(owner.config.collaborationRecords.attributes, attributeIndex)">Usuń</button>
       </div>
     }

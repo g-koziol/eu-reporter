@@ -26,23 +26,22 @@ export class RecordEditorDialogComponent implements OnInit {
 
   draft: any;
   personInfo: PersonRecord | null = null;
-  supportOptions: string[] = [];
-  selectedSupport: string[] = [];
+  listOptions: Record<string, string[]> = {};
+  selectedLists: Record<string, string[]> = {};
 
   constructor(private readonly dictionaries: ProjectDictionaryService) {}
 
   async ngOnInit(): Promise<void> {
     this.draft = { ...this.record, attrs: { ...(this.record.attrs || {}) } };
-    try {
-      const saved = JSON.parse(this.draft.attrs.support || '[]');
-      this.selectedSupport = Array.isArray(saved) ? saved : [];
-    } catch {
-      this.selectedSupport = this.draft.attrs.support ? [this.draft.attrs.support] : [];
+    for (const attribute of this.collaborationAttributes.filter((item) => item.type === 'list')) {
+      this.selectedLists[attribute.id] = this.parseListValue(this.draft.attrs[attribute.id]);
     }
     if (this.projectId) {
-      const dictionary = (await this.dictionaries.list(this.projectId))
-        .find((item) => item.fieldKey === 'collaboration.attribute:support');
-      this.supportOptions = dictionary?.values || [];
+      const dictionaries = await this.dictionaries.list(this.projectId);
+      for (const attribute of this.collaborationAttributes.filter((item) => item.type === 'list')) {
+        this.listOptions[attribute.id] = dictionaries
+          .find((item) => item.fieldKey === `collaboration.attribute:${attribute.id}`)?.values || [];
+      }
     }
   }
 
@@ -109,10 +108,30 @@ export class RecordEditorDialogComponent implements OnInit {
     this.personInfo = this.people.find((person) => person.id === (personId || this.draft.personId)) || null;
   }
 
-  updateSupport(event: Event): void {
+  optionsFor(attribute: any): string[] {
+    return [...new Set([
+      ...(Array.isArray(attribute.options) ? attribute.options : []),
+      ...(this.listOptions[attribute.id] || []),
+      ...(this.selectedLists[attribute.id] || [])
+    ])];
+  }
+
+  updateList(attributeId: string, event: Event): void {
     const select = event.target as HTMLSelectElement;
-    this.selectedSupport = Array.from(select.selectedOptions).map((option) => option.value);
-    this.draft.attrs.support = JSON.stringify(this.selectedSupport);
+    this.selectedLists[attributeId] = Array.from(select.selectedOptions).map((option) => option.value);
+    this.draft.attrs[attributeId] = JSON.stringify(this.selectedLists[attributeId]);
+  }
+
+  private parseListValue(value: unknown): string[] {
+    if (typeof value !== 'string' || !value) return [];
+    try {
+      const parsed: unknown = JSON.parse(value);
+      if (Array.isArray(parsed)) return parsed.filter((item): item is string => typeof item === 'string');
+      if (typeof parsed === 'string') return [parsed];
+    } catch {
+      return [value];
+    }
+    return [];
   }
 
   personHistory(personId: string): any[] {

@@ -81,9 +81,9 @@
             </label>
           } @else if (attribute.type === 'list') {
             <label>{{ attribute.label || attribute.name || attribute.id }}
-              <select multiple size="4" (change)="updateSupport($event)">
-                @for (value of supportOptions; track value) {
-                  <option [value]="value" [selected]="selectedSupport.includes(value)">{{ value }}</option>
+              <select multiple size="4" (change)="updateList(attribute.id, $event)">
+                @for (value of optionsFor(attribute); track value) {
+                  <option [value]="value" [selected]="selectedLists[attribute.id]?.includes(value)">{{ value }}</option>
                 }
               </select>
             </label>

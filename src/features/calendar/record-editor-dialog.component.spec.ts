@@ -100,6 +100,31 @@ describe('RecordEditorDialogComponent', () => {
     expect(fixture.nativeElement.querySelector('input[list^="people-"]')).toBeNull();
   });
 
+  it('shows configured support options and preserves the selected option', async () => {
+    const configured = TestBed.createComponent(RecordEditorDialogComponent);
+    configured.componentRef.setInput('kind', 'collaboration');
+    configured.componentRef.setInput('record', { personId: 'person-1', attrs: { support: '["Rozmowa"]' } });
+    configured.componentRef.setInput('config', {
+      timeResolution: 'minute',
+      workTypes: [],
+      collaborationRecords: {
+        attributes: [{ id: 'support', label: 'Forma wsparcia', type: 'list', options: ['Rozmowa', 'Wydano leki'] }]
+      }
+    });
+    configured.detectChanges();
+    await configured.whenStable();
+    configured.detectChanges();
+
+    const selector = configured.nativeElement.querySelector('select[multiple]') as HTMLSelectElement;
+    expect([...selector.options].map((option) => option.value)).toEqual(['Rozmowa', 'Wydano leki']);
+    expect(selector.options[0].selected).toBe(true);
+
+    selector.options[0].selected = false;
+    selector.options[1].selected = true;
+    selector.dispatchEvent(new Event('change'));
+    expect(JSON.parse(configured.componentInstance.draft.attrs.support)).toEqual(['Wydano leki']);
+  });
+
   it('requires a linked participant before saving a collaboration record', () => {
     fixture.componentRef.setInput('kind', 'collaboration');
     fixture.componentRef.setInput('record', { attrs: {} });

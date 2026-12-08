@@ -6,6 +6,7 @@ export interface WorkAttribute {
   name?: string;
   type: 'textarea' | 'person' | 'participant' | 'list' | 'time-range';
   defaultValue: string;
+  options?: string[];
 }
 
 export interface WorkType {
