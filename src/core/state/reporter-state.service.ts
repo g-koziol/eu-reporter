@@ -158,6 +158,31 @@ export class ReporterStateService {
     return history.sort((left, right) => right.date.localeCompare(left.date));
   }
 
+  syncPersonNames(people: any[]): void {
+    const names = new Map(people.map((person) => [person.id, `${person.firstName} ${person.lastName}`]));
+    for (const profiles of Object.values(this.db.months || {})) {
+      for (const [profileId, projects] of Object.entries(profiles as Record<string, any>)) {
+        const profile = this.config.profiles.find((item: any) => item.id === profileId);
+        for (const [projectId, bucket] of Object.entries(projects || {})) {
+          const project = this.config.projects.find((item: any) => item.id === projectId);
+          const attributes = project?.config?.collaborationRecords?.attributes ||
+            profile?.config?.collaborationRecords?.attributes ||
+            this.config.global?.collaborationRecords?.attributes ||
+            [];
+          const personField = attributes.find((attribute: any) => attribute.type === 'person')?.id || 'participant';
+          for (const day of Object.values((bucket as any)?.days || {})) {
+            for (const record of (day as any)?.collaborationRecords || []) {
+              const name = names.get(record.personId);
+              if (!name) continue;
+              record.attrs ||= {};
+              record.attrs[personField] = name;
+            }
+          }
+        }
+      }
+    }
+  }
+
   dayFor(dateKey: string): any {
     if (dateKey.slice(0, 7) !== this.currentMonth) return getDefaultDayShape(this.effectiveConfig);
     const bucket = this.getMonthBucket();

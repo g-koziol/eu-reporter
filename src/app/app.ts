@@ -175,6 +175,7 @@ export class App implements OnInit {
   }
 
   updatePeople(event: { people: any[]; config: any }): void {
+    this.state.syncPersonNames(event.people);
     this.db.people = event.people;
     this.db.peopleConfig = event.config;
     this.persist();

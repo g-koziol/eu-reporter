@@ -49,7 +49,7 @@
     <details>
       <summary>Historia współpracy ({{ collaborations.length }})</summary>
       <div class="actions">
-        @for (item of collaborations.slice(0, historySize); track item.date + item.projectId) {
+        @for (item of collaborations.slice(0, historySize); track $index) {
           <div class="person-history-row">
             <time>{{ item.date | date:'dd.MM.yyyy' }}</time>
             <span>{{ item.record.attrs?.description || item.record.attrs?.support || 'Wpis w wykazie kontaktów' }} · {{ item.projectName || item.projectId }}</span>

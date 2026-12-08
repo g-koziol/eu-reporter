@@ -87,4 +87,27 @@ describe('ReporterStateService', () => {
       locationHistory: []
     });
   });
+
+  it('updates linked contact names when a registry person is renamed', () => {
+    const profileId = state.selectedProfileId as string;
+    const projectId = state.selectedProjectId as string;
+    state.db.months[state.currentMonth] = {
+      [profileId]: {
+        [projectId]: {
+          days: {
+            [`${state.currentMonth}-01`]: {
+              collaborationRecords: [{
+                personId: 'person-1',
+                attrs: { participant: 'Old Name' }
+              }]
+            }
+          }
+        }
+      }
+    };
+
+    state.syncPersonNames([{ id: 'person-1', firstName: 'New', lastName: 'Name' }]);
+
+    expect(state.db.months[state.currentMonth][profileId][projectId].days[`${state.currentMonth}-01`].collaborationRecords[0].attrs.participant).toBe('New Name');
+  });
 });
