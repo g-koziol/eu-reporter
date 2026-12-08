@@ -73,7 +73,22 @@ describe('PeopleRegistryPageComponent', () => {
       date: '2026-11-02',
       projectId: 'project-1',
       projectName: 'Projekt A',
-      record: { personId: 'person-1', attrs: { participant: 'Anna Kowalska', topic: 'Planowanie', support: '["Zespół A"]' } }
+      attributes: [
+        { id: 'participant', label: 'Uczestnik', type: 'participant' },
+        { id: 'topic', label: 'Temat kontaktu', type: 'textarea' },
+        { id: 'support', label: 'Forma wsparcia', type: 'list' },
+        { id: 'meetingTime', label: 'Godzina spotkania', type: 'time-range' }
+      ],
+      record: {
+        personId: 'person-1',
+        attrs: {
+          participant: 'Anna Kowalska',
+          topic: 'Planowanie',
+          support: '["Zespół A"]',
+          meetingTimeFrom: '10:00',
+          meetingTimeTo: '11:00'
+        }
+      }
     }]);
     fixture.componentInstance.selected = person;
     fixture.detectChanges();
@@ -87,8 +102,12 @@ describe('PeopleRegistryPageComponent', () => {
     fixture.detectChanges();
 
     expect(record.textContent).toContain('Projekt A');
+    expect(record.textContent).toContain('Temat kontaktu');
     expect(record.textContent).toContain('Planowanie');
+    expect(record.textContent).not.toContain('topic');
     expect(record.textContent).toContain('Zespół A');
+    expect(record.textContent).toContain('Godzina spotkania (od)');
+    expect(record.textContent).toContain('Godzina spotkania (do)');
   });
 });
 

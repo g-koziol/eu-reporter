@@ -110,4 +110,24 @@ describe('ReporterStateService', () => {
 
     expect(state.db.months[state.currentMonth][profileId][projectId].days[`${state.currentMonth}-01`].collaborationRecords[0].attrs.participant).toBe('New Name');
   });
+
+  it('includes the matching collaboration attributes in each history entry', () => {
+    const profileId = state.selectedProfileId as string;
+    const projectId = state.selectedProjectId as string;
+    const attributes = [{ id: 'topic', label: 'Temat kontaktu', type: 'textarea' }];
+    state.selectedProject.config.collaborationRecords = { title: 'Kontakty', attributes };
+    state.db.months[state.currentMonth] = {
+      [profileId]: {
+        [projectId]: {
+          days: {
+            [`${state.currentMonth}-01`]: {
+              collaborationRecords: [{ personId: 'person-1', attrs: { topic: 'Planowanie' } }]
+            }
+          }
+        }
+      }
+    };
+
+    expect(state.allCollaborationHistory[0].attributes).toEqual(attributes);
+  });
 });

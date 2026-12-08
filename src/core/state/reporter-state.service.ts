@@ -149,7 +149,13 @@ export class ReporterStateService {
           for (const [date, day] of Object.entries((bucket as any)?.days || {})) {
             for (const record of (day as any)?.collaborationRecords || []) {
               const projectName = this.config.projects.find((project: any) => project.id === projectId)?.name || projectId;
-              history.push({ month, profileId, projectId, projectName, date, record });
+              const profile = this.config.profiles.find((item: any) => item.id === profileId);
+              const project = this.config.projects.find((item: any) => item.id === projectId);
+              const attributes = project?.config?.collaborationRecords?.attributes ||
+                profile?.config?.collaborationRecords?.attributes ||
+                this.config.global?.collaborationRecords?.attributes ||
+                defaultCollaborationRecordConfig().attributes;
+              history.push({ month, profileId, projectId, projectName, date, attributes, record });
             }
           }
         }
