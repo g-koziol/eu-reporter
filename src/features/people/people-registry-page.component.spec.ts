@@ -131,6 +131,39 @@ describe('PersonDetailsDialogComponent', () => {
     expect([...fixture.nativeElement.querySelectorAll('details')].every((section: HTMLDetailsElement) => !section.open)).toBe(true);
   });
 
+  it('shows all contact records in a scrollable collaboration history', async () => {
+    await TestBed.configureTestingModule({ imports: [PersonDetailsDialogComponent] }).compileComponents();
+    const fixture = TestBed.createComponent(PersonDetailsDialogComponent);
+    fixture.componentRef.setInput('person', {
+      id: 'person-1',
+      firstName: 'Anna',
+      lastName: 'Kowalska',
+      nationalId: '',
+      phone: '',
+      diseases: '',
+      medications: '',
+      location: '',
+      locationHistory: []
+    });
+    fixture.componentRef.setInput('historySize', 2);
+    fixture.componentRef.setInput('collaborations', Array.from({ length: 15 }, (_, index) => ({
+      date: `2026-11-${String(index + 1).padStart(2, '0')}`,
+      projectName: `Projekt ${index + 1}`,
+      attributes: [],
+      record: { attrs: { topic: `Kontakt ${index + 1}` } }
+    })));
+    fixture.detectChanges();
+
+    const history = [...fixture.nativeElement.querySelectorAll('details')]
+      .find((section: HTMLDetailsElement) => section.querySelector('summary')?.textContent?.includes('Historia współpracy')) as HTMLDetailsElement;
+    history.open = true;
+    fixture.detectChanges();
+
+    expect(history.classList.contains('person-collaboration-history')).toBe(true);
+    expect(history.querySelectorAll('.person-history-entry')).toHaveLength(15);
+    expect(history.textContent).toContain('Projekt 15');
+  });
+
   it('returns to read-only details after saving a valid person', async () => {
     await TestBed.configureTestingModule({ imports: [PersonDetailsDialogComponent] }).compileComponents();
     const fixture = TestBed.createComponent(PersonDetailsDialogComponent);

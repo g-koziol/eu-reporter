@@ -275,6 +275,7 @@ export class App implements OnInit {
       getLabels: () => this.labels,
       ensureDay: (date: string) => this.dayFor(date),
       getMonthTargetHours: () => this.targetHours,
+      people: this.people,
       formatPdfDate: (date: string) => {
         const [year, month, day] = date.split('-');
         return `${day}.${month}.${year}`;

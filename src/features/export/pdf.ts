@@ -40,6 +40,7 @@ export function buildPdfReportHtml(context: PdfReportContext): string {
     getLabels,
     ensureDay,
     getMonthTargetHours,
+    people = [],
     formatPdfDate,
     esc = defaultEsc,
     monthGridFn = monthGrid,
@@ -62,6 +63,80 @@ export function buildPdfReportHtml(context: PdfReportContext): string {
   const totalMinutes = allDays.reduce((sum, entry) => sum + (entry.day.actions || []).reduce((daySum, action) => daySum + actionMinutes(action), 0), 0);
   const totalActions = allDays.reduce((sum, entry) => sum + (entry.day.actions || []).length, 0);
   const holidayNames = ['Pon', 'Wt', 'Śr', 'Czw', 'Pt', 'Sob', 'Nd'];
+  const collaborationAttributes = cfg.collaborationRecords?.attributes || [];
+  const participantAttribute = collaborationAttributes.find((attribute) => attribute.type === 'participant' || attribute.type === 'person');
+  const participantAttributeId = participantAttribute?.id || 'participant';
+
+  const contacts = allDays.flatMap(({ key, day }) => (day.collaborationRecords || []).map((record) => {
+    const person = people.find((item) => item.id === record.personId);
+    const name = person
+      ? `${person.firstName} ${person.lastName}`.trim()
+      : record.attrs?.[participantAttributeId] || 'Nieznany uczestnik';
+    const [firstName = '', ...lastName] = name.split(/\s+/);
+    return {
+      date: key,
+      record,
+      person,
+      name,
+      firstName: person?.firstName || firstName,
+      lastName: person?.lastName || lastName.join(' ')
+    };
+  }));
+  const contactGroups = new Map<string, typeof contacts>();
+  contacts.forEach((contact) => {
+    const groupKey = contact.person?.id || `name:${contact.name}`;
+    const group = contactGroups.get(groupKey) || [];
+    group.push(contact);
+    contactGroups.set(groupKey, group);
+  });
+  const sortedContactGroups = [...contactGroups.values()].sort((left, right) =>
+    left[0].lastName.localeCompare(right[0].lastName, 'pl', { sensitivity: 'base' }) ||
+    left[0].firstName.localeCompare(right[0].firstName, 'pl', { sensitivity: 'base' })
+  );
+  const contactValue = (record: { attrs: Record<string, string> }, attribute: (typeof collaborationAttributes)[number]): string => {
+    if (attribute.type === 'time-range') {
+      const from = record.attrs?.[`${attribute.id}From`];
+      const to = record.attrs?.[`${attribute.id}To`];
+      return from || to ? `${from || '—'}–${to || '—'}` : '';
+    }
+    const value = record.attrs?.[attribute.id];
+    if (attribute.type === 'list' && value) {
+      try {
+        const parsed = JSON.parse(value);
+        return Array.isArray(parsed) ? parsed.join(', ') : value;
+      } catch {
+        return value;
+      }
+    }
+    return value || '';
+  };
+  const contactsHtml = sortedContactGroups.length ? `
+    <section class="pdf-contacts">
+      <h2>Wykaz kontaktów</h2>
+      ${sortedContactGroups.map((group) => `
+        <div class="pdf-contact-person">
+          <h3>${esc(group[0].name)}</h3>
+          <table class="pdf-contact-table">
+            <thead>
+              <tr><th>Data</th>${collaborationAttributes
+                .filter((attribute) => attribute.type !== 'participant' && attribute.type !== 'person')
+                .map((attribute) => `<th>${esc(attribute.label || attribute.name || attribute.id)}</th>`).join('')}</tr>
+            </thead>
+            <tbody>
+              ${group.sort((left, right) => left.date.localeCompare(right.date)).map((contact) => `
+                <tr>
+                  <td>${esc(formatPdfDate ? formatPdfDate(contact.date) : contact.date)}</td>
+                  ${collaborationAttributes
+                    .filter((attribute) => attribute.type !== 'participant' && attribute.type !== 'person')
+                    .map((attribute) => `<td>${esc(contactValue(contact.record, attribute) || '—')}</td>`).join('')}
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      `).join('')}
+    </section>
+  ` : '<section class="pdf-contacts"><h2>Wykaz kontaktów</h2><div class="pdf-empty">Brak wpisów w wykazie kontaktów.</div></section>';
 
   const daysHtml = allDays.map(({ key, day, dateObj }) => {
     const actions = day.actions || [];
@@ -124,12 +199,25 @@ export function buildPdfReportHtml(context: PdfReportContext): string {
         <div>${esc(String(row.value))}</div>
       </div>
     `).join('') || '<div class="pdf-empty">Brak wpisów do dnia.</div>';
+    const dayPeople = [...new Set((day.collaborationRecords || []).map((record) => {
+      const person = people.find((item) => item.id === record.personId);
+      return person
+        ? `${person.firstName} ${person.lastName}`.trim()
+        : record.attrs?.[participantAttributeId] || 'Nieznany uczestnik';
+    }))];
+    const dayContactsHtml = dayPeople.length ? `
+      <div class="pdf-row">
+        <div class="pdf-row-label">Osoby objęte pomocą</div>
+        <div>${dayPeople.map((name) => esc(name)).join(', ')}</div>
+      </div>
+    ` : '';
 
     return `
       <section class="pdf-day">
         <h3>${holidayNames[(dateObj.getDay() + 6) % 7]} ${formatPdfDate ? formatPdfDate(key) : key}</h3>
         ${fieldsHtml}
         ${dayFields}
+        ${dayContactsHtml}
         ${actionTable}
       </section>
     `;
@@ -151,6 +239,7 @@ export function buildPdfReportHtml(context: PdfReportContext): string {
         <div class="pdf-summary-item"><strong>Cel miesięczny</strong><span>${getMonthTargetHours()} h</span></div>
       </div>
       ${daysHtml}
+      ${contactsHtml}
     </div>
   `;
 }
@@ -184,6 +273,11 @@ export function exportMonthPdf(context: PdfReportContext): void {
       .pdf-actions-table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 12px; }
       .pdf-actions-table th, .pdf-actions-table td { border: 1px solid #dbe1ea; padding: 6px 8px; text-align: left; vertical-align: top; }
       .pdf-actions-table th { background: #f8fafc; }
+      .pdf-contact-person { margin-bottom: 18px; }
+      .pdf-contact-person h3 { margin: 0 0 8px; }
+      .pdf-contact-table { width: 100%; border-collapse: collapse; margin-bottom: 12px; font-size: 12px; }
+      .pdf-contact-table th, .pdf-contact-table td { border: 1px solid #dbe1ea; padding: 6px 8px; text-align: left; vertical-align: top; }
+      .pdf-contact-table th { background: #f8fafc; }
       .pdf-empty { color: #6b7280; font-style: italic; }
       @media print { body { margin: 0; } .pdf-day { break-inside: avoid; page-break-inside: avoid; } }
     </style>

@@ -273,6 +273,7 @@
     .section-indicator { color: var(--ok); float: right; }
     .person-history-row { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 8px; }
     .person-history-row time { color: var(--muted); font-size: .84rem; }
+    .person-collaboration-history > .actions { max-height: min(45vh, 500px); overflow-y: auto; overscroll-behavior: contain; }
     .people-config fieldset { border: 1px solid var(--line); border-radius: 8px; display: grid; gap: 8px; }
     .calendar-toolbar { display: flex; justify-content: flex-end; margin-bottom: 10px; }
     .day-area-summary { max-width: 420px; margin-top: 5px; color: var(--muted); font-size: .82rem; overflow-wrap: anywhere; }
