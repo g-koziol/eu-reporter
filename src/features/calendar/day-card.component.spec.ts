@@ -73,6 +73,23 @@ describe('DayCardComponent', () => {
     expect(action.querySelector('button').textContent).toContain('Edytuj');
   });
 
+  it('shows the linked participant name and opens a read-only person preview', () => {
+    fixture.componentInstance.day.collaborationRecords.push({
+      personId: 'person-1',
+      attrs: { participant: 'Anna Kowalska' }
+    });
+    fixture.detectChanges();
+
+    const contact = fixture.nativeElement.querySelectorAll('.section-with-add .action')[1] as HTMLElement;
+    expect(contact.textContent).toContain('Rekord współpracy 1 · Anna Kowalska');
+    (contact.querySelector('[aria-label="Pokaż szczegóły uczestnika"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    const dialog = fixture.nativeElement.querySelector('.person-dialog') as HTMLElement;
+    expect(dialog.textContent).toContain('Kowalska Anna');
+    expect(dialog.querySelector('.primary')).toBeNull();
+  });
+
   it('opens add dialogs from section headers and saves new records', () => {
     const [actions, collaboration] = fixture.nativeElement.querySelectorAll('.section-with-add') as NodeListOf<HTMLDetailsElement>;
 
