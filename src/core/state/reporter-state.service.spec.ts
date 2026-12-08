@@ -70,4 +70,44 @@ describe('ReporterStateService', () => {
     expect(() => state.replaceDatabase(incoming)).not.toThrow();
     expect(state.dayFor(`${state.currentMonth}-01`).actions).toEqual([]);
   });
+
+  it('normalizes partial people records during JSON database imports', () => {
+    state.replaceDatabase({
+      config: state.config,
+      months: {},
+      people: [{ id: 'person-1', firstName: 'Anna', lastName: 'Kowalska' }]
+    });
+
+    expect(state.db.people[0]).toMatchObject({
+      id: 'person-1',
+      firstName: 'Anna',
+      lastName: 'Kowalska',
+      nationalId: '',
+      location: '',
+      locationHistory: []
+    });
+  });
+
+  it('updates linked contact names when a registry person is renamed', () => {
+    const profileId = state.selectedProfileId as string;
+    const projectId = state.selectedProjectId as string;
+    state.db.months[state.currentMonth] = {
+      [profileId]: {
+        [projectId]: {
+          days: {
+            [`${state.currentMonth}-01`]: {
+              collaborationRecords: [{
+                personId: 'person-1',
+                attrs: { participant: 'Old Name' }
+              }]
+            }
+          }
+        }
+      }
+    };
+
+    state.syncPersonNames([{ id: 'person-1', firstName: 'New', lastName: 'Name' }]);
+
+    expect(state.db.months[state.currentMonth][profileId][projectId].days[`${state.currentMonth}-01`].collaborationRecords[0].attrs.participant).toBe('New Name');
+  });
 });

@@ -20,6 +20,7 @@
     [totalActions]="totalActions"
     [progress]="progress"
     (pageInfoRequested)="pageInfoOpen = true"
+    (peopleRequested)="openPeople()"
     (monthChanged)="changeMonth($event)"
     (profileChanged)="changeProfile($event)"
     (projectChanged)="changeProject($event)"
@@ -47,6 +48,14 @@
       (closed)="dictionariesOpen = false"
       (projectSelected)="changeProject($event)"
     ></app-dictionaries-page>
+  } @else if (peopleOpen) {
+    <app-people-registry-page
+      [people]="people"
+      [config]="peopleConfig"
+      [collaborations]="collaborationHistory"
+      (closed)="peopleOpen = false"
+      (changed)="updatePeople($event)"
+    ></app-people-registry-page>
   } @else {
     <app-calendar-view
       [monthDays]="allMonthDays"
@@ -54,6 +63,9 @@
       [config]="effectiveConfig"
       [today]="today"
       [projectId]="selectedProjectId"
+      [people]="people"
+      [historySize]="peopleConfig.historySize"
+      [collaborations]="collaborationHistory"
       (batchRequested)="openBatch()"
       (changed)="saveAndToast()"
       (dayCollapsed)="toggleDay($event)"

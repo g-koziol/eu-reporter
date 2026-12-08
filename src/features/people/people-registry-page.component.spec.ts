@@ -1,0 +1,103 @@
+import { TestBed } from '@angular/core/testing';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { PeopleRegistryPageComponent } from './people-registry-page.component';
+import { PersonDetailsDialogComponent } from './person-details-dialog.component';
+
+describe('PeopleRegistryPageComponent', () => {
+  let fixture: ReturnType<typeof TestBed.createComponent<PeopleRegistryPageComponent>>;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({ imports: [PeopleRegistryPageComponent] }).compileComponents();
+    fixture = TestBed.createComponent(PeopleRegistryPageComponent);
+    fixture.componentRef.setInput('people', []);
+    fixture.componentRef.setInput('config', { listAttributes: ['lastName', 'firstName'], historySize: 10 });
+    fixture.detectChanges();
+  });
+
+  it('records an initial location when a person is added', () => {
+    const changed = vi.fn();
+    fixture.componentInstance.changed.subscribe(changed);
+    fixture.componentInstance.addPerson();
+    fixture.componentInstance.savePerson({
+      ...fixture.componentInstance.selected!,
+      firstName: 'Anna',
+      lastName: 'Kowalska',
+      location: 'Warszawa',
+      locationHistory: []
+    });
+
+    expect(changed).toHaveBeenCalledOnce();
+    expect(changed.mock.calls[0][0].people[0].locationHistory).toEqual([
+      expect.objectContaining({ location: 'Warszawa' })
+    ]);
+  });
+
+  it('records location removals and filters people by full-text values', () => {
+    const person = {
+      id: 'person-1',
+      firstName: 'Anna',
+      lastName: 'Kowalska',
+      nationalId: '',
+      phone: '555123',
+      diseases: '',
+      medications: '',
+      location: 'Warszawa',
+      locationHistory: [{ location: 'Warszawa', changedAt: '2026-01-01T00:00:00.000Z' }]
+    };
+    fixture.componentRef.setInput('people', [person]);
+    fixture.detectChanges();
+    fixture.componentInstance.query = '555123';
+    expect(fixture.componentInstance.filteredPeople).toEqual([person]);
+
+    const changed = vi.fn();
+    fixture.componentInstance.changed.subscribe(changed);
+    fixture.componentInstance.savePerson({ ...person, location: '' });
+    expect(changed.mock.calls[0][0].people[0].locationHistory).toHaveLength(2);
+    expect(changed.mock.calls[0][0].people[0].locationHistory[1].location).toBe('');
+  });
+});
+
+describe('PersonDetailsDialogComponent', () => {
+  it('renders all detail sections collapsed by default', async () => {
+    await TestBed.configureTestingModule({ imports: [PersonDetailsDialogComponent] }).compileComponents();
+    const fixture = TestBed.createComponent(PersonDetailsDialogComponent);
+    fixture.componentRef.setInput('person', {
+      id: 'person-1',
+      firstName: 'Anna',
+      lastName: 'Kowalska',
+      nationalId: '',
+      phone: '',
+      diseases: '',
+      medications: '',
+      location: '',
+      locationHistory: []
+    });
+    fixture.detectChanges();
+
+    expect([...fixture.nativeElement.querySelectorAll('details')].every((section: HTMLDetailsElement) => !section.open)).toBe(true);
+  });
+
+  it('returns to read-only details after saving a valid person', async () => {
+    await TestBed.configureTestingModule({ imports: [PersonDetailsDialogComponent] }).compileComponents();
+    const fixture = TestBed.createComponent(PersonDetailsDialogComponent);
+    fixture.componentRef.setInput('person', {
+      id: 'person-1',
+      firstName: 'Anna',
+      lastName: 'Kowalska',
+      nationalId: '',
+      phone: '',
+      diseases: '',
+      medications: '',
+      location: '',
+      locationHistory: []
+    });
+    fixture.detectChanges();
+    const saved = vi.fn();
+    fixture.componentInstance.saved.subscribe(saved);
+    fixture.componentInstance.editing = true;
+    fixture.componentInstance.save();
+
+    expect(saved).toHaveBeenCalledOnce();
+    expect(fixture.componentInstance.editing).toBe(false);
+  });
+});

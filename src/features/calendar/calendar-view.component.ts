@@ -14,6 +14,9 @@ export class CalendarViewComponent {
   @Input({ required: true }) config: any;
   @Input({ required: true }) today = '';
   @Input() projectId: string | null = null;
+  @Input() people: any[] = [];
+  @Input() collaborations: any[] = [];
+  @Input() historySize = 10;
   @Output() batchRequested = new EventEmitter<void>();
   @Output() changed = new EventEmitter<void>();
   @Output() dayCollapsed = new EventEmitter<any>();

@@ -25,6 +25,10 @@ function asRecord(value: unknown): LooseRecord | null {
   return value && typeof value === 'object' && !Array.isArray(value) ? value as LooseRecord : null;
 }
 
+function attributeType(value: unknown): WorkAttribute['type'] {
+  return value === 'person' || value === 'list' || value === 'time-range' ? value : 'textarea';
+}
+
 function normalizeWorkTypes(value: unknown): WorkType[] {
   return Array.isArray(value)
     ? value.map(normalizeWorkType).filter((item): item is WorkType => item !== null)
@@ -100,7 +104,7 @@ export function normalizeConfig(raw: unknown): AppConfig {
         id: attr.id ? String(attr.id) : uid('collab-attr'),
         label: attr.label || attr.name || 'Nowy atrybut',
         name: attr.name || attr.label || 'Nowy atrybut',
-        type: 'textarea',
+        type: attributeType(attr.type),
         defaultValue: attr.defaultValue || ''
       };
     });
@@ -108,8 +112,13 @@ export function normalizeConfig(raw: unknown): AppConfig {
 
   const normalizeCollaborationConfig = (value: unknown): SettingsConfig['collaborationRecords'] => {
     const config = asRecord(value) || {};
+    const rawAttributes = Array.isArray(config.attributes) ? config.attributes as unknown[] : [];
+    const legacyDefaults = config.title === 'Współpraca z osobami' &&
+      rawAttributes.length === 4 &&
+      rawAttributes.map((item) => asRecord(item)?.id).join(',') === 'person,institution,topic,notes';
+    if (legacyDefaults) return defaultCollaborationRecordConfig();
     return {
-      title: config.title || 'Współpraca z osobami',
+      title: config.title || 'Wykaz Kontaktów',
       attributes: normalizeCollaborationAttributes(config.attributes)
     };
   };

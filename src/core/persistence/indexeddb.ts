@@ -1,7 +1,7 @@
 import { compareVersions, validateStrict } from 'compare-versions';
 import { STORAGE_KEY, createDefaultConfig, DEFAULT_VERSION } from '../config/defaults.js';
 import { normalizeConfig } from '../config/normalize.js';
-import type { AppDatabase, ProjectDictionary } from '../models.js';
+import type { AppDatabase, PersonRecord, ProjectDictionary } from '../models.js';
 
 interface PersistenceOptions {
   indexedDB?: IDBFactory;
@@ -18,6 +18,8 @@ interface ConfigRecord {
   id: string;
   version: number;
   config: unknown;
+  people?: unknown;
+  peopleConfig?: unknown;
 }
 
 interface MonthRecord {
@@ -63,15 +65,75 @@ const databasePromises = new WeakMap<IDBFactory, Map<string, Promise<IDBDatabase
 let writeQueue: Promise<void> = Promise.resolve();
 
 function createDefaultDb(): AppDatabase {
-  return { version: DEFAULT_VERSION, config: createDefaultConfig(), months: {} };
+  return {
+    version: DEFAULT_VERSION,
+    config: createDefaultConfig(),
+    months: {},
+    people: [],
+    peopleConfig: { listAttributes: ['lastName', 'firstName'], historySize: 10 }
+  };
+}
+
+export function migrateLegacyContactParticipants(months: Record<string, any>): Record<string, any> {
+  for (const profiles of Object.values(months || {})) {
+    for (const projects of Object.values(profiles as Record<string, any>)) {
+      for (const bucket of Object.values(projects || {})) {
+        for (const day of Object.values((bucket as any)?.days || {})) {
+          for (const record of (day as any)?.collaborationRecords || []) {
+            const attrs = record?.attrs;
+            if (!attrs || typeof attrs !== 'object') continue;
+            attrs.participant ||= attrs.person || '';
+            attrs.contactPlace ||= attrs.institution || '';
+            attrs.description ||= attrs.topic || '';
+          }
+        }
+      }
+    }
+  }
+  return months;
+}
+
+export function normalizePeopleRecords(value: unknown): PersonRecord[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter((person: any) =>
+      person && typeof person === 'object' && !Array.isArray(person) && person.id && person.firstName && person.lastName
+    )
+    .map((person: any) => ({
+      id: String(person.id),
+      firstName: String(person.firstName),
+      lastName: String(person.lastName),
+      nationalId: String(person.nationalId || ''),
+      phone: String(person.phone || ''),
+      diseases: String(person.diseases || ''),
+      medications: String(person.medications || ''),
+      location: String(person.location || ''),
+      locationHistory: Array.isArray(person.locationHistory)
+        ? person.locationHistory
+          .filter((entry: any) => entry && typeof entry === 'object')
+          .map((entry: any) => ({ location: String(entry.location || ''), changedAt: String(entry.changedAt || '') }))
+        : []
+    }));
 }
 
 function normalizeDb(raw: any): AppDatabase {
   if (!raw) return createDefaultDb();
+  const rawPeopleConfig = raw.peopleConfig && typeof raw.peopleConfig === 'object' ? raw.peopleConfig : {};
+  const validAttributes = ['lastName', 'firstName', 'nationalId', 'phone', 'location'];
+  const historySize = Number(rawPeopleConfig.historySize);
+  const people = normalizePeopleRecords(raw.people);
+  const months = raw.months && typeof raw.months === 'object' ? migrateLegacyContactParticipants(raw.months) : {};
   const migrated = {
     version: DEFAULT_VERSION,
     config: normalizeConfig(raw.config || raw),
-    months: raw.months && typeof raw.months === 'object' ? raw.months : {}
+    months,
+    people,
+    peopleConfig: {
+      listAttributes: Array.isArray(rawPeopleConfig.listAttributes)
+        ? rawPeopleConfig.listAttributes.filter((attribute: unknown) => validAttributes.includes(String(attribute)))
+        : ['lastName', 'firstName'],
+      historySize: Number.isFinite(historySize) ? Math.min(100, Math.max(1, Math.round(historySize))) : 10
+    }
   };
   if (!migrated.config.labels) migrated.config.labels = createDefaultConfig().labels;
   migrated.config.version = DEFAULT_VERSION;
@@ -88,7 +150,13 @@ function migrateLegacyRecord(transaction: IDBTransaction, configStore: IDBObject
   request.onsuccess = () => {
     if (!request.result) return;
     const migrated = normalizeDb(request.result);
-    configStore.put({ id: CONFIG_RECORD_ID, version: migrated.version, config: migrated.config });
+    configStore.put({
+      id: CONFIG_RECORD_ID,
+      version: migrated.version,
+      config: migrated.config,
+      people: migrated.people,
+      peopleConfig: migrated.peopleConfig
+    });
     for (const [month, data] of Object.entries(migrated.months)) monthStore.put({ id: month, data });
     legacyStore.delete(STORAGE_KEY);
   };
@@ -414,7 +482,9 @@ export async function loadDb({ indexedDB = globalThis.indexedDB, storage = globa
         return normalizeDb({
           version: storedConfig.version,
           config: storedConfig.config,
-          months: Object.fromEntries(storedMonths.map(({ id, data }) => [id, data]))
+          months: Object.fromEntries(storedMonths.map(({ id, data }) => [id, data])),
+          people: storedConfig.people,
+          peopleConfig: storedConfig.peopleConfig
         });
       }
 
@@ -442,7 +512,9 @@ async function persistDb(snapshot: AppDatabase, database: IDBDatabase): Promise<
   transaction.objectStore(CONFIG_STORE_NAME).put({
     id: CONFIG_RECORD_ID,
     version: snapshot.version || DEFAULT_VERSION,
-    config: snapshot.config
+    config: snapshot.config,
+    people: snapshot.people || [],
+    peopleConfig: snapshot.peopleConfig || { listAttributes: ['lastName', 'firstName'], historySize: 10 }
   });
   const monthStore = transaction.objectStore(MONTH_STORE_NAME);
   monthStore.clear();

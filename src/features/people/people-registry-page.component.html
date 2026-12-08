@@ -1,0 +1,48 @@
+<main class="wrap config-page people-page">
+  <div class="config-page-head">
+    <h2>Ewidencja osób</h2>
+    <button class="primary" type="button" (click)="closed.emit()">Powrót do kalendarza</button>
+  </div>
+  <div class="people-search-row">
+    <input type="search" aria-label="Wyszukaj osoby" placeholder="Wyszukaj osoby" [(ngModel)]="query">
+    <button class="primary" type="button" (click)="addPerson()">+ Dodaj osobę</button>
+  </div>
+  <details class="config-group people-config">
+    <summary>Konfiguracja</summary>
+    <div class="config-group-body">
+      <fieldset>
+        <legend>Atrybuty wyświetlane na liście</legend>
+        @for (field of listFields; track field.id) {
+          <label class="checkbox-label"><input type="checkbox" [checked]="config.listAttributes.includes(field.id)" (change)="toggleListField(field.id, $any($event.target).checked)"> {{ field.label }}</label>
+        }
+      </fieldset>
+      <label>Rozmiar listy historii
+        <input type="number" min="1" max="100" [ngModel]="config.historySize" (ngModelChange)="changeHistorySize($event)">
+      </label>
+    </div>
+  </details>
+  <div class="people-list" role="list">
+    @for (person of filteredPeople; track person.id) {
+      <button type="button" class="person-row" (click)="openPerson(person)">
+        <strong>{{ person.lastName }} {{ person.firstName }}</strong>
+        @for (field of config.listAttributes; track field) {
+          @if (field !== 'firstName' && field !== 'lastName' && displayValue(person, field)) {
+            <span>{{ displayValue(person, field) }}</span>
+          }
+        }
+      </button>
+    } @empty {
+      <div class="small">Brak osób spełniających kryteria wyszukiwania.</div>
+    }
+  </div>
+  @if (selected) {
+    <app-person-details-dialog
+      [person]="selected"
+      [collaborations]="historyFor(selected)"
+      [historySize]="config.historySize"
+      [startEditing]="creating"
+      (saved)="savePerson($event)"
+      (closed)="selected = null; creating = false"
+    ></app-person-details-dialog>
+  }
+</main>

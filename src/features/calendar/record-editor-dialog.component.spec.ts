@@ -54,4 +54,27 @@ describe('RecordEditorDialogComponent', () => {
       attrs: { topic: 'Aktualizacja' }
     });
   });
+
+  it('links a collaboration entry to a selected registry person and stores its time range', () => {
+    const person = {
+      id: 'person-1',
+      firstName: 'Anna',
+      lastName: 'Kowalska',
+      nationalId: '',
+      phone: '',
+      diseases: '',
+      medications: '',
+      location: '',
+      locationHistory: []
+    };
+    fixture.componentInstance.people = [person];
+    fixture.componentInstance.selectPerson('participant', 'Anna Kowalska');
+    fixture.componentInstance.changeTime('timeFrom', '10:15');
+    fixture.componentInstance.changeTime('timeTo', '10:45');
+
+    expect(fixture.componentInstance.draft).toMatchObject({
+      personId: 'person-1',
+      attrs: { participant: 'Anna Kowalska', timeFrom: '10:15', timeTo: '10:45' }
+    });
+  });
 });

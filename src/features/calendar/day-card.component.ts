@@ -14,6 +14,9 @@ export class DayCardComponent {
   @Input({ required: true }) entry: any;
   @Input({ required: true }) config: any;
   @Input() projectId: string | null = null;
+  @Input() people: any[] = [];
+  @Input() collaborations: any[] = [];
+  @Input() historySize = 10;
   @Input() collapsed = false;
   @Output() changed = new EventEmitter<void>();
   @Output() collapsedChange = new EventEmitter<void>();
@@ -52,6 +55,24 @@ export class DayCardComponent {
 
   workTypeName(action: any): string {
     return this.config.workTypes.find((type: any) => type.id === action.workType)?.name || 'Działanie';
+  }
+
+  collaborationValue(record: any, attribute: any): string {
+    if (attribute.type === 'time-range') {
+      return `${record.attrs?.[attribute.id + 'From'] || '—'}–${record.attrs?.[attribute.id + 'To'] || '—'}`;
+    }
+    if (attribute.type === 'list') {
+      try {
+        return (JSON.parse(record.attrs?.[attribute.id] || '[]') as string[]).join(', ') || '—';
+      } catch {
+        return record.attrs?.[attribute.id] || '—';
+      }
+    }
+    return record.attrs?.[attribute.id] || '—';
+  }
+
+  hasCollaborationAttribute(id: string): boolean {
+    return this.collaborationAttributes.some((attribute) => attribute.id === id);
   }
 
   newAction(): any {

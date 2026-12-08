@@ -70,16 +70,18 @@ export function defaultDayFields(): DayField[] {
 
 export function defaultCollaborationRecordAttributes(): WorkAttribute[] {
   return [
-    { id: "person", label: "Osoba / kontakt", type: "textarea", defaultValue: "" },
-    { id: "institution", label: "Instytucja / dział", type: "textarea", defaultValue: "" },
-    { id: "topic", label: "Temat współpracy", type: "textarea", defaultValue: "" },
-    { id: "notes", label: "Uwagi", type: "textarea", defaultValue: "" }
+    { id: "participant", label: "Imię i nazwisko Uczestnika/czki", type: "person", defaultValue: "" },
+    { id: "contactPlace", label: "Miejsce kontaktu", type: "textarea", defaultValue: "" },
+    { id: "time", label: "Godzina od-do", type: "time-range", defaultValue: "" },
+    { id: "support", label: "Forma wsparcia", type: "list", defaultValue: "" },
+    { id: "description", label: "Opis działań", type: "textarea", defaultValue: "" },
+    { id: "effect", label: "Efekt", type: "textarea", defaultValue: "" }
   ];
 }
 
 export function defaultCollaborationRecordConfig() {
   return {
-    title: "Współpraca z osobami",
+    title: "Wykaz Kontaktów",
     attributes: clone(defaultCollaborationRecordAttributes())
   };
 }

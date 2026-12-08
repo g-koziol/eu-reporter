@@ -1,7 +1,7 @@
 <article class="day" [class.off]="!entry.inMonth" [class.is-collapsed]="collapsed">
   <div class="day-head">
     <div>
-      <div class="day-title">{{ entry.weekday }} {{ entry.date | date:'dd' }}</div>
+      <div class="day-title">{{ entry.weekday }} {{ entry.date | date:'dd.MM' }}</div>
       <div class="day-total">{{ entry.inMonth ? totalDuration : 'Poza wybranym miesiącem' }}</div>
       @if (day.area?.trim()) {
         <div class="day-area-summary"><strong>Obszar działania:</strong> {{ day.area }}</div>
@@ -13,7 +13,7 @@
   </div>
   @if (entry.inMonth && !collapsed) {
     <div class="day-body">
-      <details class="day-details" open>
+      <details class="day-details">
         <summary>Szczegóły dnia</summary>
         <div class="actions">
           <div class="day-range-row">
@@ -63,7 +63,7 @@
         </div>
       </details>
 
-      <details class="section-with-add" open #actionsSection>
+      <details class="section-with-add" #actionsSection>
         <summary>Działania w ciągu dnia ({{ day.actions.length }})</summary>
         <button class="section-add" type="button" (click)="addAction(actionsSection)">+ Dodaj działanie</button>
         <div class="actions">
@@ -90,7 +90,7 @@
       </details>
 
       <details class="section-with-add" #collaborationSection>
-        <summary>{{ config.collaborationRecords?.title || 'Współpraca z osobami' }} ({{ day.collaborationRecords.length }})</summary>
+        <summary>{{ config.collaborationRecords?.title || 'Wykaz Kontaktów' }} ({{ day.collaborationRecords.length }})</summary>
         <button class="section-add" type="button" (click)="addCollaborationRecord(collaborationSection)">+ Dodaj rekord</button>
         <div class="actions">
           @for (record of day.collaborationRecords; track $index; let index = $index) {
@@ -104,7 +104,10 @@
               </div>
               <div class="record-preview">
                 @for (attribute of collaborationAttributes; track attribute.id) {
-                  <div><strong>{{ attribute.label || attribute.name || attribute.id }}</strong><span>{{ record.attrs?.[attribute.id] || '—' }}</span></div>
+                  <div><strong>{{ attribute.label || attribute.name || attribute.id }}</strong><span>{{ collaborationValue(record, attribute) }}</span></div>
+                }
+                @if (record.attrs?.notes && !hasCollaborationAttribute('notes')) {
+                  <div><strong>Uwagi z poprzedniego wykazu</strong><span>{{ record.attrs.notes }}</span></div>
                 }
               </div>
             </div>
@@ -120,6 +123,9 @@
       [record]="editorRecord"
       [config]="config"
       [projectId]="projectId"
+      [people]="people"
+      [historySize]="historySize"
+      [collaborations]="collaborations"
       [editing]="editingIndex !== null"
       (saved)="saveEditor($event)"
       (closed)="closeEditor()"

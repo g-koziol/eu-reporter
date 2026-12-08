@@ -44,15 +44,53 @@
         </label>
       } @else {
         @for (attribute of collaborationAttributes; track attribute.id) {
-          <label>{{ attribute.label || attribute.name || attribute.id }}
-            <div class="field-with-autocomplete">
-              <textarea [(ngModel)]="draft.attrs[attribute.id]"></textarea>
-              <app-value-autocomplete [projectId]="projectId" [fieldKey]="'collaboration.attribute:' + attribute.id" [value]="draft.attrs[attribute.id] || ''" (valueSelected)="draft.attrs[attribute.id] = $event"></app-value-autocomplete>
-            </div>
-          </label>
+          @if (attribute.type === 'person') {
+            <label>{{ attribute.label || attribute.name || attribute.id }}
+              <div class="field-with-autocomplete">
+                <input [attr.list]="'people-' + attribute.id" [ngModel]="draft.attrs[attribute.id] || ''" (ngModelChange)="selectPerson(attribute.id, $event)">
+                <datalist [id]="'people-' + attribute.id">
+                  @for (person of people; track person.id) {
+                    <option [value]="person.firstName + ' ' + person.lastName"></option>
+                    <option [value]="person.lastName + ' ' + person.firstName"></option>
+                  }
+                </datalist>
+                @if (draft.personId) { <button type="button" aria-label="Pokaż szczegóły osoby" (click)="showPersonInfo()">i</button> }
+              </div>
+            </label>
+          } @else if (attribute.type === 'list') {
+            <label>{{ attribute.label || attribute.name || attribute.id }}
+              <select multiple size="4" (change)="updateSupport($event)">
+                @for (value of supportOptions; track value) {
+                  <option [value]="value" [selected]="selectedSupport.includes(value)">{{ value }}</option>
+                }
+              </select>
+            </label>
+          } @else if (attribute.type === 'time-range') {
+            <label>{{ attribute.label || attribute.name || attribute.id }}
+              <div class="day-range-row">
+                <input type="time" aria-label="Godzina od" [step]="step()" [ngModel]="draft.attrs[attribute.id + 'From'] || ''" (ngModelChange)="changeTime(attribute.id + 'From', $event)">
+                <input type="time" aria-label="Godzina do" [step]="step()" [ngModel]="draft.attrs[attribute.id + 'To'] || ''" (ngModelChange)="changeTime(attribute.id + 'To', $event)">
+              </div>
+            </label>
+          } @else {
+            <label>{{ attribute.label || attribute.name || attribute.id }}
+              <div class="field-with-autocomplete">
+                <textarea [(ngModel)]="draft.attrs[attribute.id]"></textarea>
+                <app-value-autocomplete [projectId]="projectId" [fieldKey]="'collaboration.attribute:' + attribute.id" [value]="draft.attrs[attribute.id] || ''" (valueSelected)="draft.attrs[attribute.id] = $event"></app-value-autocomplete>
+              </div>
+            </label>
+          }
         }
       }
     </div>
     <div class="modal-actions"><button type="button" (click)="closed.emit()">Anuluj</button><button type="button" class="primary" (click)="save()">Zapisz</button></div>
   </div>
 </div>
+@if (personInfo) {
+  <app-person-details-dialog
+    [person]="personInfo"
+    [collaborations]="personHistory(personInfo.id)"
+    [historySize]="historySize"
+    (closed)="personInfo = null"
+  ></app-person-details-dialog>
+}
