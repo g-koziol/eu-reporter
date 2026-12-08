@@ -10,6 +10,7 @@ import {
   createDefaultLabels,
   createProfile,
   createProject,
+  DEFAULT_SUPPORT_OPTIONS,
   defaultCollaborationRecordAttributes,
   defaultCollaborationRecordConfig,
   defaultDayFields,
@@ -100,12 +101,19 @@ export function normalizeConfig(raw: unknown): AppConfig {
     if (!Array.isArray(value)) return clone(defaultCollaborationRecordAttributes());
     return (value as unknown[]).map((value) => {
       const attr = asRecord(value) || {};
+      const id = attr.id ? String(attr.id) : uid('collab-attr');
+      const type = attributeType(attr.type);
       return {
-        id: attr.id ? String(attr.id) : uid('collab-attr'),
+        id,
         label: attr.label || attr.name || 'Nowy atrybut',
         name: attr.name || attr.label || 'Nowy atrybut',
-        type: attributeType(attr.type),
-        defaultValue: attr.defaultValue || ''
+        type,
+        defaultValue: attr.defaultValue || '',
+        ...(type === 'list' ? {
+          options: Array.isArray(attr.options)
+            ? attr.options.map(String).map((option: string) => option.trim()).filter(Boolean)
+            : id === 'support' ? [...DEFAULT_SUPPORT_OPTIONS] : []
+        } : {})
       };
     });
   };

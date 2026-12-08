@@ -50,10 +50,16 @@
       <summary>Historia współpracy ({{ collaborations.length }})</summary>
       <div class="actions">
         @for (item of collaborations.slice(0, historySize); track $index) {
-          <div class="person-history-row">
-            <time>{{ item.date | date:'dd.MM.yyyy' }}</time>
-            <span>{{ item.record.attrs?.description || item.record.attrs?.support || 'Wpis w wykazie kontaktów' }} · {{ item.projectName || item.projectId }}</span>
-          </div>
+          <details class="person-history-entry">
+            <summary><time>{{ item.date | date:'dd.MM.yyyy' }}</time> · {{ item.projectName || item.projectId }}</summary>
+            <div class="person-detail-grid">
+              @for (attribute of item.record.attrs | keyvalue; track attribute.key) {
+                <div><strong>{{ attribute.key }}</strong><span>{{ historyValue(attribute.value) }}</span></div>
+              } @empty {
+                <div class="small">Brak szczegółów rekordu.</div>
+              }
+            </div>
+          </details>
         } @empty { <div class="small">Brak zapisanej historii współpracy.</div> }
       </div>
     </details>
@@ -61,7 +67,7 @@
       <button type="button" (click)="closed.emit()">{{ editing ? 'Anuluj' : 'Zamknij' }}</button>
       @if (editing) {
         <button type="button" class="primary" [disabled]="!draft.firstName.trim() || !draft.lastName.trim()" (click)="save()">Zapisz</button>
-      } @else {
+      } @else if (!readOnly) {
         <button type="button" class="primary" (click)="editing = true">Edytuj</button>
       }
     </div>

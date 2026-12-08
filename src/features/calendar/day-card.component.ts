@@ -3,10 +3,12 @@ import { Component, EventEmitter, Input, Output } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { actionMinutes, fmtMin, roundTime, stepForResolution } from '../../shared/utils/time.js';
 import { ValueAutocompleteComponent } from '../../shared/components/value-autocomplete.component';
+import type { PersonRecord } from '../../core/models.js';
+import { PersonDetailsDialogComponent } from '../people/person-details-dialog.component';
 import { RecordEditorDialogComponent } from './record-editor-dialog.component';
 
 @Component({
-  imports: [CommonModule, FormsModule, ValueAutocompleteComponent, RecordEditorDialogComponent],
+  imports: [CommonModule, FormsModule, ValueAutocompleteComponent, PersonDetailsDialogComponent, RecordEditorDialogComponent],
   selector: 'app-day-card',
   templateUrl: './day-card.component.html'
 })
@@ -24,6 +26,7 @@ export class DayCardComponent {
   editorType: 'action' | 'collaboration' | null = null;
   editorRecord: any = null;
   editingIndex: number | null = null;
+  personInfo: PersonRecord | null = null;
 
   get day(): any {
     return this.entry.day;
@@ -69,6 +72,25 @@ export class DayCardComponent {
       }
     }
     return record.attrs?.[attribute.id] || '—';
+  }
+
+  participantName(record: any): string {
+    const person = this.personForRecord(record);
+    if (person) return `${person.firstName} ${person.lastName}`.trim();
+    const attribute = this.collaborationAttributes.find((item) => item.type === 'participant' || item.type === 'person');
+    return record.attrs?.[attribute?.id || 'participant'] || 'Nieznany uczestnik';
+  }
+
+  personForRecord(record: any): PersonRecord | undefined {
+    return this.people.find((person) => person.id === record.personId);
+  }
+
+  showPersonInfo(record: any): void {
+    this.personInfo = this.personForRecord(record) || null;
+  }
+
+  personHistory(personId: string): any[] {
+    return this.collaborations.filter((item) => item.record.personId === personId);
   }
 
   hasCollaborationAttribute(id: string): boolean {

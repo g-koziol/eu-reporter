@@ -13,6 +13,7 @@ export class PersonDetailsDialogComponent implements OnInit {
   @Input() collaborations: any[] = [];
   @Input() historySize = 10;
   @Input() startEditing = false;
+  @Input() readOnly = false;
   @Output() saved = new EventEmitter<PersonRecord>();
   @Output() closed = new EventEmitter<void>();
 
@@ -32,5 +33,16 @@ export class PersonDetailsDialogComponent implements OnInit {
 
   get hasMedicalInfo(): boolean {
     return Boolean(this.draft.diseases.trim() || this.draft.medications.trim());
+  }
+
+  historyValue(value: unknown): string {
+    if (typeof value !== 'string') return String(value ?? '—');
+    try {
+      const parsed: unknown = JSON.parse(value);
+      if (Array.isArray(parsed)) return parsed.join(', ') || '—';
+    } catch {
+      return value || '—';
+    }
+    return value || '—';
   }
 }

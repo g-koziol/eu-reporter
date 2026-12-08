@@ -6,6 +6,14 @@ export const DEFAULT_WORK_FROM = "09:00";
 export const DEFAULT_WORK_TO = "17:00";
 export const DEFAULT_VERSION = 1;
 export const STORAGE_KEY = "ewidencjaProjektowa_v1";
+export const DEFAULT_SUPPORT_OPTIONS = [
+  "Rozmowa",
+  "Wydano leki",
+  "Wydano ubrania",
+  "Wydano prowiant",
+  "Wydano plecak",
+  "Udzielono pomocy w sprawach urzędowych"
+];
 
 export const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 
@@ -73,7 +81,7 @@ export function defaultCollaborationRecordAttributes(): WorkAttribute[] {
     { id: "participant", label: "Imię i nazwisko Uczestnika/czki", type: "participant", defaultValue: "" },
     { id: "contactPlace", label: "Miejsce kontaktu", type: "textarea", defaultValue: "" },
     { id: "time", label: "Godzina od-do", type: "time-range", defaultValue: "" },
-    { id: "support", label: "Forma wsparcia", type: "list", defaultValue: "" },
+    { id: "support", label: "Forma wsparcia", type: "list", defaultValue: "", options: [...DEFAULT_SUPPORT_OPTIONS] },
     { id: "description", label: "Opis działań", type: "textarea", defaultValue: "" },
     { id: "effect", label: "Efekt", type: "textarea", defaultValue: "" }
   ];

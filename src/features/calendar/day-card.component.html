@@ -96,8 +96,11 @@
           @for (record of day.collaborationRecords; track $index; let index = $index) {
             <div class="action">
               <div class="record-preview-head">
-                <strong>Rekord współpracy {{ index + 1 }}</strong>
+                <strong>Rekord współpracy {{ index + 1 }} · {{ participantName(record) }}</strong>
                 <div>
+                  @if (personForRecord(record)) {
+                    <button type="button" aria-label="Pokaż szczegóły uczestnika" (click)="showPersonInfo(record)">i</button>
+                  }
                   <button type="button" (click)="editCollaborationRecord(index)">Edytuj</button>
                   <button class="danger" type="button" (click)="removeCollaborationRecord(index)">Usuń</button>
                 </div>
@@ -130,5 +133,14 @@
       (saved)="saveEditor($event)"
       (closed)="closeEditor()"
     ></app-record-editor-dialog>
+  }
+  @if (personInfo) {
+    <app-person-details-dialog
+      [person]="personInfo"
+      [collaborations]="personHistory(personInfo.id)"
+      [historySize]="historySize"
+      [readOnly]="true"
+      (closed)="personInfo = null"
+    ></app-person-details-dialog>
   }
 </article>

@@ -55,6 +55,41 @@ describe('PeopleRegistryPageComponent', () => {
     expect(changed.mock.calls[0][0].people[0].locationHistory).toHaveLength(2);
     expect(changed.mock.calls[0][0].people[0].locationHistory[1].location).toBe('');
   });
+
+  it('expands collaboration history to show the full contact record', () => {
+    const person = {
+      id: 'person-1',
+      firstName: 'Anna',
+      lastName: 'Kowalska',
+      nationalId: '',
+      phone: '',
+      diseases: '',
+      medications: '',
+      location: '',
+      locationHistory: []
+    };
+    fixture.componentRef.setInput('people', [person]);
+    fixture.componentRef.setInput('collaborations', [{
+      date: '2026-11-02',
+      projectId: 'project-1',
+      projectName: 'Projekt A',
+      record: { personId: 'person-1', attrs: { participant: 'Anna Kowalska', topic: 'Planowanie', support: '["Zespół A"]' } }
+    }]);
+    fixture.componentInstance.selected = person;
+    fixture.detectChanges();
+
+    const history = [...fixture.nativeElement.querySelectorAll('app-person-details-dialog details')]
+      .find((section: HTMLDetailsElement) => section.querySelector('summary')?.textContent?.includes('Historia współpracy')) as HTMLDetailsElement;
+    history.open = true;
+    fixture.detectChanges();
+    const record = history.querySelector('.person-history-entry') as HTMLDetailsElement;
+    record.open = true;
+    fixture.detectChanges();
+
+    expect(record.textContent).toContain('Projekt A');
+    expect(record.textContent).toContain('Planowanie');
+    expect(record.textContent).toContain('Zespół A');
+  });
 });
 
 describe('PersonDetailsDialogComponent', () => {

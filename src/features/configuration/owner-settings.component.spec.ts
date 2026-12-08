@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { createDefaultLabels, createProfile } from '../../core/config/defaults.js';
+import { DEFAULT_SUPPORT_OPTIONS, createDefaultLabels, createProfile } from '../../core/config/defaults.js';
+import { normalizeConfig } from '../../core/config/normalize.js';
 import { OwnerSettingsComponent } from './owner-settings.component';
 
 describe('OwnerSettingsComponent', () => {
@@ -40,5 +41,33 @@ describe('OwnerSettingsComponent', () => {
 
     expect(participantType).toBeDefined();
     expect([...participantType.options].some((option) => option.value === 'participant' && option.textContent?.trim() === 'Uczestnik')).toBe(true);
+  });
+
+  it('configures collaboration list options and defaults the support list', () => {
+    const support = owner.config.collaborationRecords.attributes.find((attribute: any) => attribute.id === 'support');
+    if (!support) throw new Error('Default support list is missing.');
+    expect(support.options).toEqual(DEFAULT_SUPPORT_OPTIONS);
+
+    const changed = vi.fn();
+    fixture.componentInstance.changed.subscribe(changed);
+    const optionsField = [...fixture.nativeElement.querySelectorAll('label')]
+      .find((label: HTMLLabelElement) => label.textContent?.includes('Opcje listy'))?.querySelector('textarea') as HTMLTextAreaElement;
+    optionsField.value = 'Rozmowa\nPomoc transportowa\n';
+    optionsField.dispatchEvent(new Event('input'));
+
+    expect(support.options).toEqual(['Rozmowa', 'Pomoc transportowa']);
+    expect(changed).toHaveBeenCalledOnce();
+  });
+
+  it('normalizes configured support list options and fills in defaults when omitted', () => {
+    const custom = normalizeConfig({
+      global: { collaborationRecords: { attributes: [{ id: 'support', type: 'list', options: ['Rozmowa', ' Pomoc '] }] } }
+    }).global.collaborationRecords.attributes[0];
+    const legacy = normalizeConfig({
+      global: { collaborationRecords: { attributes: [{ id: 'support', type: 'list' }] } }
+    }).global.collaborationRecords.attributes[0];
+
+    expect(custom.options).toEqual(['Rozmowa', 'Pomoc']);
+    expect(legacy.options).toEqual(DEFAULT_SUPPORT_OPTIONS);
   });
 });
