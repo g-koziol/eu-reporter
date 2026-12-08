@@ -13,7 +13,7 @@ describe('DayCardComponent', () => {
       date: new Date(2026, 10, 2),
       inMonth: true,
       day: {
-        actions: [{ from: '09:00', to: '10:30', workType: 'meeting' }],
+        actions: [{ from: '09:00', to: '10:30', workType: 'meeting', description: 'Planowanie', attrs: { location: 'Biuro' } }],
         collaborationRecords: [],
         extra: {},
         workFrom: '09:00',
@@ -22,9 +22,9 @@ describe('DayCardComponent', () => {
     });
     fixture.componentRef.setInput('config', {
       timeResolution: 'minute',
-      workTypes: [{ id: 'meeting', name: 'Spotkanie', attributes: [] }],
+      workTypes: [{ id: 'meeting', name: 'Spotkanie', attributes: [{ id: 'location', label: 'Miejsce' }] }],
       dayFields: [],
-      collaborationRecords: { attributes: [] }
+      collaborationRecords: { attributes: [{ id: 'person', label: 'Osoba' }] }
     });
     fixture.detectChanges();
   });
@@ -42,5 +42,86 @@ describe('DayCardComponent', () => {
     fixture.nativeElement.querySelector('.day-toggle').click();
 
     expect(changed).toHaveBeenCalledOnce();
+  });
+
+  it('groups day attributes in a collapsible details section', () => {
+    const section = fixture.nativeElement.querySelector('.day-details') as HTMLDetailsElement;
+
+    expect(section.open).toBe(true);
+    expect(section.querySelector('summary')?.textContent).toContain('Szczegóły dnia');
+    expect(section.querySelector('input[type="time"]')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('.day-body > .day-range-row')).toBeNull();
+  });
+
+  it('shows record attributes as previews with edit controls', () => {
+    const action = fixture.nativeElement.querySelector('.section-with-add .action');
+
+    expect(action.textContent).toContain('Planowanie');
+    expect(action.textContent).toContain('Biuro');
+    expect(action.querySelector('textarea')).toBeNull();
+    expect(action.querySelector('button').textContent).toContain('Edytuj');
+  });
+
+  it('opens add dialogs from section headers and saves new records', () => {
+    const [actions, collaboration] = fixture.nativeElement.querySelectorAll('.section-with-add') as NodeListOf<HTMLDetailsElement>;
+
+    actions.open = false;
+    collaboration.open = false;
+    fixture.detectChanges();
+
+    const actionButton = actions.querySelector('.section-add') as HTMLButtonElement;
+    expect(actionButton.parentElement).toBe(actions);
+    actionButton.click();
+    fixture.detectChanges();
+    expect(actions.open).toBe(true);
+    expect(fixture.nativeElement.querySelector('[role="dialog"] h3')?.textContent).toContain('Dodaj działanie');
+    const description = fixture.nativeElement.querySelector('[role="dialog"] textarea[placeholder="Co zostało wykonane?"]') as HTMLTextAreaElement;
+    description.value = 'Spotkanie z zespołem';
+    description.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    fixture.nativeElement.querySelector('[role="dialog"] .primary').click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.day.actions).toHaveLength(2);
+    expect(fixture.componentInstance.day.actions[1].description).toBe('Spotkanie z zespołem');
+
+    const collaborationButton = collaboration.querySelector('.section-add') as HTMLButtonElement;
+    expect(collaborationButton.parentElement).toBe(collaboration);
+    collaborationButton.click();
+    fixture.detectChanges();
+    expect(collaboration.open).toBe(true);
+    expect(fixture.nativeElement.querySelector('[role="dialog"] h3')?.textContent).toContain('Dodaj rekord');
+    const person = fixture.nativeElement.querySelector('[role="dialog"] textarea') as HTMLTextAreaElement;
+    person.value = 'Anna Kowalska';
+    person.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    fixture.nativeElement.querySelector('[role="dialog"] .primary').click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.day.collaborationRecords).toHaveLength(1);
+    expect(fixture.componentInstance.day.collaborationRecords[0].attrs.person).toBe('Anna Kowalska');
+  });
+
+  it('edits existing records in a dialog and discards changes on cancel', () => {
+    const edit = fixture.nativeElement.querySelector('.section-with-add .action button') as HTMLButtonElement;
+    edit.click();
+    fixture.detectChanges();
+
+    const dialog = fixture.nativeElement.querySelector('[role="dialog"]') as HTMLElement;
+    const description = dialog.querySelector('textarea[placeholder="Co zostało wykonane?"]') as HTMLTextAreaElement;
+    description.value = 'Unsaved change';
+    description.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    (dialog.querySelector('button:not(.primary)') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.day.actions[0].description).toBe('Planowanie');
+
+    (fixture.nativeElement.querySelector('.section-with-add .action button') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    const editDialog = fixture.nativeElement.querySelector('[role="dialog"]') as HTMLElement;
+    (editDialog.querySelector('textarea[placeholder="Co zostało wykonane?"]') as HTMLTextAreaElement).value = 'Zapisana zmiana';
+    (editDialog.querySelector('textarea[placeholder="Co zostało wykonane?"]') as HTMLTextAreaElement).dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    (editDialog.querySelector('.primary') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.day.actions[0].description).toBe('Zapisana zmiana');
   });
 });

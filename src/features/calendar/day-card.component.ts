@@ -3,9 +3,10 @@ import { Component, EventEmitter, Input, Output } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { actionMinutes, fmtMin, roundTime, stepForResolution } from '../../shared/utils/time.js';
 import { ValueAutocompleteComponent } from '../../shared/components/value-autocomplete.component';
+import { RecordEditorDialogComponent } from './record-editor-dialog.component';
 
 @Component({
-  imports: [CommonModule, FormsModule, ValueAutocompleteComponent],
+  imports: [CommonModule, FormsModule, ValueAutocompleteComponent, RecordEditorDialogComponent],
   selector: 'app-day-card',
   templateUrl: './day-card.component.html'
 })
@@ -16,6 +17,10 @@ export class DayCardComponent {
   @Input() collapsed = false;
   @Output() changed = new EventEmitter<void>();
   @Output() collapsedChange = new EventEmitter<void>();
+
+  editorType: 'action' | 'collaboration' | null = null;
+  editorRecord: any = null;
+  editingIndex: number | null = null;
 
   get day(): any {
     return this.entry.day;
@@ -45,6 +50,10 @@ export class DayCardComponent {
     return this.config.workTypes.find((type: any) => type.id === action.workType)?.attributes || [];
   }
 
+  workTypeName(action: any): string {
+    return this.config.workTypes.find((type: any) => type.id === action.workType)?.name || 'Działanie';
+  }
+
   newAction(): any {
     const type = this.config.workTypes[0];
     const defaults = type?.defaultValues || {};
@@ -62,31 +71,56 @@ export class DayCardComponent {
     };
   }
 
-  step(): number {
-    return stepForResolution(this.config.timeResolution);
+  addAction(section: HTMLDetailsElement): void {
+    section.open = true;
+    this.openActionEditor();
   }
 
-  changeTime(action: any, field: 'from' | 'to', value: string): void {
-    action[field] = roundTime(value, this.config.timeResolution);
+  addCollaborationRecord(section: HTMLDetailsElement): void {
+    section.open = true;
+    this.openCollaborationEditor();
+  }
+
+  editAction(index: number): void {
+    this.openActionEditor(index);
+  }
+
+  editCollaborationRecord(index: number): void {
+    this.openCollaborationEditor(index);
+  }
+
+  removeAction(index: number): void {
+    this.day.actions.splice(index, 1);
     this.actionChanged();
   }
 
-  actionTypeChanged(action: any): void {
-    const type = this.config.workTypes.find((item: any) => item.id === action.workType);
-    if (!type) {
-      this.actionChanged();
+  removeCollaborationRecord(index: number): void {
+    this.day.collaborationRecords.splice(index, 1);
+    this.actionChanged();
+  }
+
+  closeEditor(): void {
+    this.editorType = null;
+    this.editorRecord = null;
+    this.editingIndex = null;
+  }
+
+  saveEditor(record: any): void {
+    if (this.editorType === 'action') {
+      if (this.editingIndex === null) this.day.actions.push(record);
+      else this.day.actions[this.editingIndex] = record;
+    } else if (this.editorType === 'collaboration') {
+      if (this.editingIndex === null) this.day.collaborationRecords.push(record);
+      else this.day.collaborationRecords[this.editingIndex] = record;
+    } else {
       return;
     }
-    const defaults = type.defaultValues || {};
-    action.description = defaults.description || '';
-    action.notes = defaults.notes || '';
-    action.attrs = {};
-    for (const attribute of type.attributes || []) {
-      action.attrs[attribute.id] = defaults.attrs?.[attribute.id] ?? attribute.defaultValue ?? '';
-    }
-    action.from ||= roundTime(defaults.from || '', this.config.timeResolution);
-    action.to ||= roundTime(defaults.to || '', this.config.timeResolution);
+    this.closeEditor();
     this.actionChanged();
+  }
+
+  step(): number {
+    return stepForResolution(this.config.timeResolution);
   }
 
   workRangeChanged(field: 'workFrom' | 'workTo', value: string): void {
@@ -107,14 +141,21 @@ export class DayCardComponent {
     this.actionChanged();
   }
 
-  updateCollaborationAttribute(record: any, id: string, value: string): void {
-    record.attrs ||= {};
-    record.attrs[id] = value;
-    this.actionChanged();
-  }
-
   toggle(): void {
     this.collapsedChange.emit();
+  }
+
+  private openActionEditor(index: number | null = null): void {
+    this.editorType = 'action';
+    this.editingIndex = index;
+    const action = index === null ? this.newAction() : this.day.actions[index];
+    this.editorRecord = action;
+  }
+
+  private openCollaborationEditor(index: number | null = null): void {
+    this.editorType = 'collaboration';
+    this.editingIndex = index;
+    this.editorRecord = index === null ? { attrs: {} } : this.day.collaborationRecords[index];
   }
 
   private syncDayRange(): void {
