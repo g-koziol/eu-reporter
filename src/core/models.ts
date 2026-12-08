@@ -98,7 +98,7 @@ export interface DayRecord {
   notes?: string;
   extra?: Record<string, string>;
   actions?: ActionRecord[];
-  collaborationRecords?: Array<{ attrs: Record<string, string> }>;
+  collaborationRecords?: Array<{ personId?: string; attrs: Record<string, string> }>;
   collapsed?: boolean;
 }
 
@@ -142,6 +142,7 @@ export interface PdfReportContext {
   getLabels: () => Record<string, string>;
   ensureDay: (date: string) => DayRecord;
   getMonthTargetHours: () => number;
+  people?: PersonRecord[];
   formatPdfDate?: (date: string) => string;
   esc?: (value: string) => string;
   monthGridFn?: (month: string) => Date[];
