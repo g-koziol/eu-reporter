@@ -54,6 +54,15 @@
     @for (attribute of owner.config.collaborationRecords.attributes; track attribute.id; let attributeIndex = $index) {
       <div class="row2">
         <label>Etykieta<input [(ngModel)]="attribute.label" (ngModelChange)="changed.emit()"></label>
+        <label>Typ pola
+          <select [(ngModel)]="attribute.type" (ngModelChange)="changed.emit()">
+            <option value="textarea">Tekst</option>
+            <option value="participant">Uczestnik</option>
+            <option value="person">Osoba (starszy typ)</option>
+            <option value="list">Lista</option>
+            <option value="time-range">Zakres godzin</option>
+          </select>
+        </label>
         <label>Wartość domyślna<textarea [(ngModel)]="attribute.defaultValue" (ngModelChange)="changed.emit()"></textarea></label>
         <button class="danger" type="button" (click)="removeItem(owner.config.collaborationRecords.attributes, attributeIndex)">Usuń</button>
       </div>

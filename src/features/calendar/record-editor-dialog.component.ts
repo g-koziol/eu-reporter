@@ -61,6 +61,10 @@ export class RecordEditorDialogComponent implements OnInit {
     return this.config.collaborationRecords?.attributes || [];
   }
 
+  get hasParticipantAttribute(): boolean {
+    return this.collaborationAttributes.some((attribute) => attribute.type === 'participant' || attribute.type === 'person');
+  }
+
   get actionAttributes(): any[] {
     return this.config.workTypes.find((type: any) => type.id === this.draft.workType)?.attributes || [];
   }
@@ -95,6 +99,12 @@ export class RecordEditorDialogComponent implements OnInit {
     this.draft.personId = person?.id;
   }
 
+  selectParticipant(fieldId: string, personId: string): void {
+    const person = this.people.find((item) => item.id === personId);
+    this.draft.personId = person?.id;
+    this.draft.attrs[fieldId] = person ? `${person.firstName} ${person.lastName}` : '';
+  }
+
   showPersonInfo(personId?: string): void {
     this.personInfo = this.people.find((person) => person.id === (personId || this.draft.personId)) || null;
   }
@@ -110,6 +120,7 @@ export class RecordEditorDialogComponent implements OnInit {
   }
 
   save(): void {
+    if (this.kind === 'collaboration' && !this.draft.personId) return;
     this.saved.emit(this.draft);
   }
 }

@@ -4,7 +4,7 @@ export interface WorkAttribute {
   id: string;
   label: string;
   name?: string;
-  type: 'textarea' | 'person' | 'list' | 'time-range';
+  type: 'textarea' | 'person' | 'participant' | 'list' | 'time-range';
   defaultValue: string;
 }
 

@@ -24,8 +24,19 @@ describe('DayCardComponent', () => {
       timeResolution: 'minute',
       workTypes: [{ id: 'meeting', name: 'Spotkanie', attributes: [{ id: 'location', label: 'Miejsce' }] }],
       dayFields: [],
-      collaborationRecords: { attributes: [{ id: 'person', label: 'Osoba' }] }
+      collaborationRecords: { attributes: [{ id: 'participant', label: 'Uczestnik', type: 'participant' }] }
     });
+    fixture.componentRef.setInput('people', [{
+      id: 'person-1',
+      firstName: 'Anna',
+      lastName: 'Kowalska',
+      nationalId: '',
+      phone: '',
+      diseases: '',
+      medications: '',
+      location: '',
+      locationHistory: []
+    }]);
     fixture.detectChanges();
   });
 
@@ -90,14 +101,17 @@ describe('DayCardComponent', () => {
     fixture.detectChanges();
     expect(collaboration.open).toBe(true);
     expect(fixture.nativeElement.querySelector('[role="dialog"] h3')?.textContent).toContain('Dodaj rekord');
-    const person = fixture.nativeElement.querySelector('[role="dialog"] textarea') as HTMLTextAreaElement;
-    person.value = 'Anna Kowalska';
-    person.dispatchEvent(new Event('input'));
+    const participant = fixture.nativeElement.querySelector('[role="dialog"] select') as HTMLSelectElement;
+    participant.value = 'person-1';
+    participant.dispatchEvent(new Event('change'));
     fixture.detectChanges();
     fixture.nativeElement.querySelector('[role="dialog"] .primary').click();
     fixture.detectChanges();
     expect(fixture.componentInstance.day.collaborationRecords).toHaveLength(1);
-    expect(fixture.componentInstance.day.collaborationRecords[0].attrs.person).toBe('Anna Kowalska');
+    expect(fixture.componentInstance.day.collaborationRecords[0]).toMatchObject({
+      personId: 'person-1',
+      attrs: { participant: 'Anna Kowalska' }
+    });
   });
 
   it('edits existing records in a dialog and discards changes on cancel', () => {

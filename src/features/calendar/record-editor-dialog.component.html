@@ -43,8 +43,30 @@
           </div>
         </label>
       } @else {
+        @if (!hasParticipantAttribute) {
+          <label>Uczestnik
+            <select [ngModel]="draft.personId || ''" (ngModelChange)="selectParticipant('participant', $event)">
+              <option value="">Wybierz uczestnika</option>
+              @for (person of people; track person.id) {
+                <option [value]="person.id">{{ person.firstName }} {{ person.lastName }}</option>
+              }
+            </select>
+          </label>
+        }
         @for (attribute of collaborationAttributes; track attribute.id) {
-          @if (attribute.type === 'person') {
+          @if (attribute.type === 'participant') {
+            <label>{{ attribute.label || attribute.name || attribute.id }}
+              <div class="field-with-autocomplete">
+                <select [ngModel]="draft.personId || ''" (ngModelChange)="selectParticipant(attribute.id, $event)">
+                  <option value="">Wybierz uczestnika</option>
+                  @for (person of people; track person.id) {
+                    <option [value]="person.id">{{ person.firstName }} {{ person.lastName }}</option>
+                  }
+                </select>
+                @if (draft.personId) { <button type="button" aria-label="Pokaż szczegóły osoby" (click)="showPersonInfo()">i</button> }
+              </div>
+            </label>
+          } @else if (attribute.type === 'person') {
             <label>{{ attribute.label || attribute.name || attribute.id }}
               <div class="field-with-autocomplete">
                 <input [attr.list]="'people-' + attribute.id" [ngModel]="draft.attrs[attribute.id] || ''" (ngModelChange)="selectPerson(attribute.id, $event)">
@@ -83,7 +105,10 @@
         }
       }
     </div>
-    <div class="modal-actions"><button type="button" (click)="closed.emit()">Anuluj</button><button type="button" class="primary" (click)="save()">Zapisz</button></div>
+    @if (kind === 'collaboration' && !draft.personId) {
+      <div class="small">Wybierz uczestnika z rejestru osób, aby zapisać rekord.</div>
+    }
+    <div class="modal-actions"><button type="button" (click)="closed.emit()">Anuluj</button><button type="button" class="primary" [disabled]="kind === 'collaboration' && !draft.personId" (click)="save()">Zapisz</button></div>
   </div>
 </div>
 @if (personInfo) {

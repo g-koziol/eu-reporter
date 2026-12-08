@@ -70,7 +70,7 @@ export function defaultDayFields(): DayField[] {
 
 export function defaultCollaborationRecordAttributes(): WorkAttribute[] {
   return [
-    { id: "participant", label: "Imię i nazwisko Uczestnika/czki", type: "person", defaultValue: "" },
+    { id: "participant", label: "Imię i nazwisko Uczestnika/czki", type: "participant", defaultValue: "" },
     { id: "contactPlace", label: "Miejsce kontaktu", type: "textarea", defaultValue: "" },
     { id: "time", label: "Godzina od-do", type: "time-range", defaultValue: "" },
     { id: "support", label: "Forma wsparcia", type: "list", defaultValue: "" },
