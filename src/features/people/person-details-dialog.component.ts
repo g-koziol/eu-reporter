@@ -45,4 +45,20 @@ export class PersonDetailsDialogComponent implements OnInit {
     }
     return value || '—';
   }
+
+  historyLabel(item: any, key: string | number | symbol): string {
+    const attributeKey = String(key);
+    const attributes = item.attributes || [];
+    const attribute = attributes.find((candidate: any) => candidate.id === attributeKey);
+    if (attribute) return attribute.label || attribute.name || attribute.id;
+
+    const timeRange = attributes.find((candidate: any) =>
+      candidate.type === 'time-range' && (attributeKey === `${candidate.id}From` || attributeKey === `${candidate.id}To`)
+    );
+    if (timeRange) {
+      return `${timeRange.label || timeRange.name || timeRange.id} (${attributeKey.endsWith('From') ? 'od' : 'do'})`;
+    }
+
+    return attributeKey;
+  }
 }

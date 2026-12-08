@@ -54,7 +54,7 @@
             <summary><time>{{ item.date | date:'dd.MM.yyyy' }}</time> · {{ item.projectName || item.projectId }}</summary>
             <div class="person-detail-grid">
               @for (attribute of item.record.attrs | keyvalue; track attribute.key) {
-                <div><strong>{{ attribute.key }}</strong><span>{{ historyValue(attribute.value) }}</span></div>
+                <div><strong>{{ historyLabel(item, attribute.key) }}</strong><span>{{ historyValue(attribute.value) }}</span></div>
               } @empty {
                 <div class="small">Brak szczegółów rekordu.</div>
               }
