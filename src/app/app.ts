@@ -230,7 +230,7 @@ export class App implements OnInit {
         incoming = await decryptJsonPayload(parsed, password);
         incoming = incoming?.data || incoming;
       }
-      if (!incoming || typeof incoming !== 'object' || !incoming.months) throw new Error('Nieprawidłowy format pliku');
+      if (!incoming || typeof incoming !== 'object') throw new Error('Nieprawidłowy format pliku eksportu');
       this.state.replaceDatabase(incoming);
       await this.state.replaceDictionaries(incoming.dictionaries || []);
       this.changeDetector.detectChanges();

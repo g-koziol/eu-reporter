@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ReporterStateService } from './reporter-state.service';
+import { normalizeDatabase } from '../persistence/normalized-database.js';
 
 describe('ReporterStateService', () => {
   let state: ReporterStateService;
@@ -39,7 +40,7 @@ describe('ReporterStateService', () => {
     expect(state.totalMinutes).toBe(300);
   });
 
-  it('rejects malformed imported month data without replacing the current database', () => {
+  it('rejects prior aggregate JSON exports without replacing the current database', () => {
     const currentDatabase = state.db;
 
     expect(() => state.replaceDatabase({
@@ -51,13 +52,13 @@ describe('ReporterStateService', () => {
           }
         }
       }
-    })).toThrow('Nieprawidłowa struktura danych miesięcznych');
+    })).toThrow('Nieobsługiwana wersja pliku eksportu');
     expect(state.db).toBe(currentDatabase);
   });
 
   it('initializes missing days when importing an otherwise valid month bucket', () => {
-    const incoming = {
-      config: state.config,
+    const incoming = normalizeDatabase({
+      ...state.db,
       months: {
         [state.currentMonth]: {
           [state.selectedProfileId as string]: {
@@ -65,18 +66,18 @@ describe('ReporterStateService', () => {
           }
         }
       }
-    };
+    });
 
     expect(() => state.replaceDatabase(incoming)).not.toThrow();
     expect(state.dayFor(`${state.currentMonth}-01`).actions).toEqual([]);
   });
 
   it('normalizes partial people records during JSON database imports', () => {
-    state.replaceDatabase({
-      config: state.config,
+    state.replaceDatabase(normalizeDatabase({
+      ...state.db,
       months: {},
       people: [{ id: 'person-1', firstName: 'Anna', lastName: 'Kowalska' }]
-    });
+    }));
 
     expect(state.db.people[0]).toMatchObject({
       id: 'person-1',

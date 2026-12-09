@@ -15,6 +15,7 @@ import {
 import { normalizeConfig } from '../config/normalize.js';
 import { getDefaultDayShape } from '../../features/calendar/calendar.js';
 import { loadAllProjectDictionaries, loadDb, migrateLegacyContactParticipants, normalizePeopleRecords, replaceAllProjectDictionaries, saveDb } from '../persistence/indexeddb.js';
+import { denormalizeDatabase, normalizeDatabase } from '../persistence/normalized-database.js';
 import { actionMinutes, iso, monthGrid, normalizeResolution, roundTime, timeToMin, ym } from '../../shared/utils/time.js';
 
 const WEEKDAYS = ['Pon', 'Wt', 'Śr', 'Czw', 'Pt', 'Sob', 'Nd'];
@@ -263,14 +264,15 @@ export class ReporterStateService {
   }
 
   replaceDatabase(incoming: any): void {
-    const months = migrateLegacyContactParticipants(JSON.parse(JSON.stringify(validateMonths(incoming.months))));
+    const expanded = denormalizeDatabase(incoming);
+    const months = migrateLegacyContactParticipants(JSON.parse(JSON.stringify(validateMonths(expanded.months))));
     const validListAttributes = ['lastName', 'firstName', 'nationalId', 'phone', 'location'];
-    const people = normalizePeopleRecords(incoming.people);
-    const incomingPeopleConfig = incoming.peopleConfig && typeof incoming.peopleConfig === 'object' ? incoming.peopleConfig : {};
+    const people = normalizePeopleRecords(expanded.people);
+    const incomingPeopleConfig: any = expanded.peopleConfig && typeof expanded.peopleConfig === 'object' ? expanded.peopleConfig : {};
     const historySize = Number(incomingPeopleConfig.historySize);
     this.db = {
       version: DEFAULT_VERSION,
-      config: normalizeConfig(incoming.config || incoming),
+      config: normalizeConfig(expanded.config),
       months,
       people,
       peopleConfig: {
@@ -290,7 +292,7 @@ export class ReporterStateService {
   }
 
   async exportData(): Promise<any> {
-    return { ...this.db, dictionaries: await loadAllProjectDictionaries() };
+    return normalizeDatabase(this.db, await loadAllProjectDictionaries());
   }
 
   replaceDictionaries(dictionaries: unknown): Promise<void> {
