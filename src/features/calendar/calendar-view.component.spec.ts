@@ -6,7 +6,7 @@ describe('CalendarViewComponent', () => {
   let fixture: ReturnType<typeof TestBed.createComponent<CalendarViewComponent>>;
   const day = {
     actions: [{ from: '09:00', to: '10:00', workType: 'meeting' }],
-    collaborationRecords: [],
+    collaborationRecords: [] as any[],
     extra: {},
     workFrom: '09:00',
     workTo: '10:00'
@@ -38,6 +38,18 @@ describe('CalendarViewComponent', () => {
   it('renders the day navigation and day card', () => {
     expect(fixture.nativeElement.querySelector('.day-pill')?.textContent).toContain('Pon');
     expect(fixture.nativeElement.querySelector('app-day-card')).not.toBeNull();
+  });
+
+  it('marks the sticky day pill when a collaboration range is outside the day', () => {
+    fixture.componentInstance.config.collaborationRecords.attributes.push({
+      id: 'meeting',
+      label: 'Godzina spotkania',
+      type: 'time-range'
+    });
+    day.collaborationRecords.push({ attrs: { meetingFrom: '10:30', meetingTo: '11:00' } });
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.day-pill').classList).toContain('invalid-time');
   });
 
   it('emits calendar actions to the parent', () => {
