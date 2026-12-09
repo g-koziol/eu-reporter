@@ -6,6 +6,7 @@ import { ValueAutocompleteComponent } from '../../shared/components/value-autoco
 import type { PersonRecord } from '../../core/models.js';
 import { PersonDetailsDialogComponent } from '../people/person-details-dialog.component';
 import { RecordEditorDialogComponent } from './record-editor-dialog.component';
+import { invalidCollaborationTimeRanges } from './calendar.js';
 
 @Component({
   imports: [CommonModule, FormsModule, ValueAutocompleteComponent, PersonDetailsDialogComponent, RecordEditorDialogComponent],
@@ -46,6 +47,19 @@ export class DayCardComponent {
 
   get collaborationAttributes(): any[] {
     return this.config.collaborationRecords?.attributes || [];
+  }
+
+  get invalidTimeRanges(): Set<string> {
+    return invalidCollaborationTimeRanges(this.day, this.config);
+  }
+
+  hasInvalidTimeRanges(index?: number): boolean {
+    const invalid = this.invalidTimeRanges;
+    return index === undefined ? invalid.size > 0 : [...invalid].some((key) => key.startsWith(`${index}:`));
+  }
+
+  isTimeRangeInvalid(index: number, attributeId: string): boolean {
+    return this.invalidTimeRanges.has(`${index}:${attributeId}`);
   }
 
   actionDuration(action: any): string {

@@ -14,6 +14,7 @@ export interface BatchEntryRequest {
   description: string;
   notes: string;
   weekdays: number[];
+  selectedDates?: string[];
 }
 
 @Component({
@@ -37,14 +38,18 @@ export class BatchEntryDialogComponent implements OnChanges {
   workTo = '';
   workType = '';
   resolution = 'minute';
+  selectionMode: 'weekdays' | 'dates' = 'weekdays';
   selectedWeekdays = [0, 1, 2, 3, 4];
+  selectedDates: string[] = [];
 
   ngOnChanges(changes: SimpleChanges): void {
     if (changes['open']?.currentValue && this.config) this.resetForm();
   }
 
   get daysCount(): number {
-    return this.monthDays.filter(({ date }) => this.selectedWeekdays.includes((date.getDay() + 6) % 7)).length;
+    return this.selectionMode === 'dates'
+      ? this.monthDays.filter(({ key }) => this.selectedDates.includes(key)).length
+      : this.monthDays.filter(({ date }) => this.selectedWeekdays.includes((date.getDay() + 6) % 7)).length;
   }
 
   step(): number {
@@ -65,6 +70,12 @@ export class BatchEntryDialogComponent implements OnChanges {
       : this.selectedWeekdays.filter((weekday) => weekday !== index);
   }
 
+  toggleDate(date: string): void {
+    this.selectedDates = this.selectedDates.includes(date)
+      ? this.selectedDates.filter((selectedDate) => selectedDate !== date)
+      : [...this.selectedDates, date];
+  }
+
   submit(): void {
     this.submitted.emit({
       workType: this.workType,
@@ -73,7 +84,8 @@ export class BatchEntryDialogComponent implements OnChanges {
       workTo: this.workTo,
       description: this.description,
       notes: this.notes,
-      weekdays: [...this.selectedWeekdays]
+      weekdays: [...this.selectedWeekdays],
+      ...(this.selectionMode === 'dates' ? { selectedDates: [...this.selectedDates] } : {})
     });
   }
 
@@ -81,7 +93,9 @@ export class BatchEntryDialogComponent implements OnChanges {
     const firstType = this.config.workTypes[0];
     this.workType = firstType?.id || '';
     this.resolution = this.config.timeResolution;
+    this.selectionMode = 'weekdays';
     this.selectedWeekdays = [0, 1, 2, 3, 4];
+    this.selectedDates = [];
     this.typeChanged();
   }
 }

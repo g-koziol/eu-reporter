@@ -40,6 +40,23 @@ describe('ReporterStateService', () => {
     expect(state.totalMinutes).toBe(300);
   });
 
+  it('applies batch entries only to explicitly selected dates', () => {
+    state.applyBatch({
+      workType: state.effectiveConfig.workTypes[0].id,
+      resolution: 'minute',
+      workFrom: '09:00',
+      workTo: '10:00',
+      description: 'Wybrany dzień',
+      notes: '',
+      weekdays: [],
+      selectedDates: ['2026-11-07']
+    });
+
+    expect(state.totalActions).toBe(1);
+    expect(state.dayFor('2026-11-07').actions[0].description).toBe('Wybrany dzień');
+    expect(state.dayFor('2026-11-06').actions).toEqual([]);
+  });
+
   it('rejects prior aggregate JSON exports without replacing the current database', () => {
     const currentDatabase = state.db;
 

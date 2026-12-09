@@ -63,6 +63,22 @@ test('submits batch entries for selected weekdays', async ({ page }) => {
   await expect(page.locator('app-day-card article.day:not(.off) .section-with-add .action')).toHaveCount(expectedEntries);
 });
 
+test('submits a batch entry for an individually selected month date', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Masowe dodawanie wpisów' }).click();
+
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('radio', { name: 'Wybrane dni miesiąca' }).check();
+  await dialog.locator('.month-day-grid button').first().click();
+  await expect(dialog.getByText('Dni do uzupełnienia: 1')).toBeVisible();
+  await dialog.getByLabel('Opis działania').fill('Playwright: wybrany dzień');
+  await dialog.getByRole('button', { name: 'Dodaj wpisy' }).click();
+
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.locator('.stat').filter({ hasText: 'Liczba działań' })).toContainText('1');
+  await expect(page.locator('app-day-card article.day:not(.off) .section-with-add .action')).toHaveCount(1);
+});
+
 test('stores a project dictionary value and selects it from a day field', async ({ page }) => {
   const pageErrors: string[] = [];
   page.on('pageerror', (error) => pageErrors.push(error.message));

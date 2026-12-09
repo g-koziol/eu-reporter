@@ -242,8 +242,11 @@ export class ReporterStateService {
     description: string;
     notes: string;
     weekdays: number[];
+    selectedDates?: string[];
   }): void {
-    const selected = this.allMonthDays.filter(({ date }) => request.weekdays.includes((date.getDay() + 6) % 7));
+    const selected = Array.isArray(request.selectedDates)
+      ? this.allMonthDays.filter(({ key }) => request.selectedDates?.includes(key))
+      : this.allMonthDays.filter(({ date }) => request.weekdays.includes((date.getDay() + 6) % 7));
     for (const { day } of selected) {
       const action = this.actionDefaults(this.effectiveConfig.workTypes.find((type: any) => type.id === request.workType));
       action.from = roundTime(request.workFrom, request.resolution);
