@@ -2,6 +2,7 @@ import { compareVersions, validateStrict } from 'compare-versions';
 import { STORAGE_KEY, createDefaultConfig, DEFAULT_VERSION } from '../config/defaults.js';
 import { normalizeConfig } from '../config/normalize.js';
 import type { AppDatabase, PersonRecord, ProjectDictionary } from '../models.js';
+import { buildProjectDictionaries } from './dictionary-index.js';
 
 interface PersistenceOptions {
   indexedDB?: IDBFactory;
@@ -194,70 +195,20 @@ function transactionResult(transaction: IDBTransaction): Promise<void> {
   });
 }
 
-function addDictionaryValue(
-  dictionaries: Map<string, Map<string, Set<string>>>,
-  projectId: string,
-  fieldKey: string,
-  value: unknown
-): void {
-  if (typeof value !== 'string' || !value.trim()) return;
-  let projectDictionaries = dictionaries.get(projectId);
-  if (!projectDictionaries) {
-    projectDictionaries = new Map();
-    dictionaries.set(projectId, projectDictionaries);
-  }
-  let values = projectDictionaries.get(fieldKey);
-  if (!values) {
-    values = new Set();
-    projectDictionaries.set(fieldKey, values);
-  }
-  values.add(value.trim());
-}
-
 async function migrateExistingEntriesToDictionaries(database: IDBDatabase): Promise<void> {
   if (!database.objectStoreNames.contains(MONTH_STORE_NAME)) return;
   const readTransaction = database.transaction(MONTH_STORE_NAME, 'readonly');
   const readComplete = transactionResult(readTransaction);
   const monthsRequest = requestResult<MonthRecord[]>(readTransaction.objectStore(MONTH_STORE_NAME).getAll());
   const [months] = await Promise.all([monthsRequest, readComplete]);
-  const dictionaries = new Map<string, Map<string, Set<string>>>();
-
-  for (const month of months) {
-    const profiles = month.data as Record<string, Record<string, { days?: Record<string, any> }>>;
-    for (const projectBuckets of Object.values(profiles || {})) {
-      for (const [projectId, bucket] of Object.entries(projectBuckets || {})) {
-        for (const day of Object.values(bucket?.days || {})) {
-          for (const fieldKey of ['area', 'nextPlan', 'risks', 'notes']) {
-            addDictionaryValue(dictionaries, projectId, `day.${fieldKey}`, day[fieldKey]);
-          }
-          for (const [fieldId, value] of Object.entries(day.extra || {})) {
-            addDictionaryValue(dictionaries, projectId, `day.extra:${fieldId}`, value);
-          }
-          for (const action of Array.isArray(day.actions) ? day.actions : []) {
-            addDictionaryValue(dictionaries, projectId, 'action.description', action.description);
-            addDictionaryValue(dictionaries, projectId, 'action.notes', action.notes);
-            for (const [attributeId, value] of Object.entries(action.attrs || {})) {
-              addDictionaryValue(dictionaries, projectId, `action.attribute:${action.workType}:${attributeId}`, value);
-            }
-          }
-          for (const record of Array.isArray(day.collaborationRecords) ? day.collaborationRecords : []) {
-            for (const [attributeId, value] of Object.entries(record.attrs || {})) {
-              addDictionaryValue(dictionaries, projectId, `collaboration.attribute:${attributeId}`, value);
-            }
-          }
-        }
-      }
-    }
-  }
-
-  if (!dictionaries.size) return;
+  const monthData = Object.fromEntries(months.map(({ id, data }) => [id, data])) as AppDatabase['months'];
+  const dictionaries = buildProjectDictionaries(monthData);
+  if (!dictionaries.length) return;
   const writeTransaction = database.transaction(DICTIONARY_STORE_NAME, 'readwrite');
   const writeComplete = transactionResult(writeTransaction);
   const store = writeTransaction.objectStore(DICTIONARY_STORE_NAME);
-  for (const [projectId, fields] of dictionaries) {
-    for (const [fieldKey, values] of fields) {
-      store.put({ id: dictionaryId(projectId, fieldKey), projectId, fieldKey, values: [...values] });
-    }
+  for (const dictionary of dictionaries) {
+    store.put({ id: dictionaryId(dictionary.projectId, dictionary.fieldKey), ...dictionary });
   }
   await writeComplete;
 }

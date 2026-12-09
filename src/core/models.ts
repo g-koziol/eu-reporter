@@ -102,10 +102,19 @@ export interface DayRecord {
   collapsed?: boolean;
 }
 
+export interface ProjectMonthData {
+  [key: string]: unknown;
+  days?: Record<string, DayRecord>;
+}
+
+export type ProfileMonthData = Record<string, ProjectMonthData>;
+export type MonthData = Record<string, ProfileMonthData>;
+export type MonthsData = Record<string, MonthData>;
+
 export interface AppDatabase {
   version: number;
   config: AppConfig;
-  months: Record<string, unknown>;
+  months: MonthsData;
   people?: PersonRecord[];
   peopleConfig?: PeopleRegistryConfig;
 }
