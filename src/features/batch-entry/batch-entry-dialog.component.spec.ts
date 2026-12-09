@@ -18,8 +18,8 @@ describe('BatchEntryDialogComponent', () => {
     fixture.componentRef.setInput('currentMonth', '2026-11');
     fixture.componentRef.setInput('config', config);
     fixture.componentRef.setInput('monthDays', [
-      { date: new Date(2026, 10, 2) },
-      { date: new Date(2026, 10, 7) }
+      { key: '2026-11-02', date: new Date(2026, 10, 2), weekday: 'Pon' },
+      { key: '2026-11-07', date: new Date(2026, 10, 7), weekday: 'Sob' }
     ]);
     fixture.detectChanges();
   });
@@ -46,5 +46,23 @@ describe('BatchEntryDialogComponent', () => {
       notes: '',
       weekdays: [0, 1, 2, 3, 4]
     });
+  });
+
+  it('lets the user select individual dates in the month', () => {
+    const component = fixture.componentInstance;
+    const submitted = vi.fn();
+    component.submitted.subscribe(submitted);
+
+    fixture.nativeElement.querySelector('input[value="dates"]').click();
+    fixture.detectChanges();
+    fixture.nativeElement.querySelector('.month-day-grid button:last-child').click();
+    fixture.detectChanges();
+
+    expect(component.daysCount).toBe(1);
+    fixture.nativeElement.querySelector('.modal-actions .primary').click();
+    expect(submitted).toHaveBeenCalledWith(expect.objectContaining({
+      weekdays: [0, 1, 2, 3, 4],
+      selectedDates: ['2026-11-07']
+    }));
   });
 });
