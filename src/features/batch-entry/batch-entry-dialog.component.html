@@ -1,6 +1,6 @@
 @if (open) {
   <div class="modal" (click)="closed.emit()">
-    <div class="modal-panel" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+    <div class="modal-panel batch-entry-panel" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
       <div class="modal-head"><div><div class="small">Masowe dodawanie wpisów</div><h3>Dodaj wpisy dla {{ currentMonth }}</h3></div><button type="button" aria-label="Zamknij" (click)="closed.emit()">✕</button></div>
       <div class="row2">
         <label>Typ wpisu pracy<select [(ngModel)]="workType" (ngModelChange)="typeChanged()">@for (type of config.workTypes; track type.id) { <option [value]="type.id">{{ type.name }}</option> }</select></label>
@@ -19,7 +19,22 @@
           <app-value-autocomplete [projectId]="projectId" fieldKey="action.notes" [value]="notes" (valueSelected)="notes = $event"></app-value-autocomplete>
         </div>
       </label>
-      <div><div class="small">Dodaj wpis w dniach tygodnia</div><div class="weekday-grid">@for (name of weekdays; track $index; let index = $index) { <label><input type="checkbox" [checked]="selectedWeekdays.includes(index)" (change)="toggleWeekday(index, $any($event.target).checked)"><span>{{ name }}</span></label> }</div></div>
+      <fieldset class="batch-selection">
+        <legend class="small">Wybierz dni do uzupełnienia</legend>
+        <label><input type="radio" name="batch-selection-mode" value="weekdays" [(ngModel)]="selectionMode">Dni tygodnia</label>
+        <label><input type="radio" name="batch-selection-mode" value="dates" [(ngModel)]="selectionMode">Wybrane dni miesiąca</label>
+      </fieldset>
+      @if (selectionMode === 'weekdays') {
+        <div class="weekday-grid">@for (name of weekdays; track $index; let index = $index) { <label><input type="checkbox" [checked]="selectedWeekdays.includes(index)" (change)="toggleWeekday(index, $any($event.target).checked)"><span>{{ name }}</span></label> }</div>
+      } @else {
+        <div class="month-day-grid" aria-label="Wybierz dni miesiąca">
+          @for (entry of monthDays; track entry.key) {
+            <button type="button" [class.selected]="selectedDates.includes(entry.key)" [attr.aria-pressed]="selectedDates.includes(entry.key)" (click)="toggleDate(entry.key)">
+              <span>{{ entry.weekday }}</span><strong>{{ entry.date | date:'dd' }}</strong>
+            </button>
+          }
+        </div>
+      }
       <div class="small">Dni do uzupełnienia: {{ daysCount }}</div>
       <div class="modal-actions"><button type="button" (click)="closed.emit()">Anuluj</button><button type="button" class="primary" (click)="submit()">Dodaj wpisy</button></div>
     </div>
