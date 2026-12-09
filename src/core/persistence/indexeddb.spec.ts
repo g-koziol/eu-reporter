@@ -36,26 +36,75 @@ function createLegacyDatabase(indexedDB: IDBFactory, name: string, value: unknow
 }
 
 describe('IndexedDB persistence', () => {
-  it('stores configuration and months as separate records and reloads the legacy JSON shape', async () => {
+  it('stores each domain entity in its own object store and reconstructs application data', async () => {
     const indexedDB = new IDBFactory();
     const databaseName = 'records-test';
+    const config = createDefaultConfig();
     const source = {
       version: 1,
-      config: createDefaultConfig(),
-      months: { '2026-11': { days: { '2026-11-02': { notes: 'Saved' } } } }
+      config,
+      months: {
+        '2026-11': {
+          [config.defaultProfileId]: {
+            [config.defaultProjectId]: {
+              days: {
+                '2026-11-02': {
+                  notes: 'Saved',
+                  actions: [{ workType: 'meeting', description: 'Action' }],
+                  collaborationRecords: [{ personId: 'person-1', attrs: { topic: 'Contact' } }]
+                }
+              }
+            }
+          }
+        }
+      },
+      people: [{
+        id: 'person-1',
+        firstName: 'Anna',
+        lastName: 'Kowalska',
+        nationalId: '',
+        phone: '',
+        diseases: '',
+        medications: '',
+        location: '',
+        locationHistory: []
+      }]
     };
 
     await saveDb(source, { indexedDB, databaseName });
     const restored = await loadDb({ indexedDB, databaseName });
     const database = await requestResult(indexedDB.open(databaseName));
-    const transaction = database.transaction(['config', 'months', 'metadata', 'dictionaries'], 'readonly');
-    const configRecords = await requestResult(transaction.objectStore('config').getAll());
-    const monthRecords = await requestResult(transaction.objectStore('months').getAll());
+    const transaction = database.transaction([
+      'settings', 'profiles', 'projects', 'days', 'actions', 'collaborationRecords', 'people', 'metadata', 'dictionaries'
+    ], 'readonly');
+    const settings = await requestResult(transaction.objectStore('settings').getAll());
+    const profileRecords = await requestResult(transaction.objectStore('profiles').getAll());
+    const projectRecords = await requestResult(transaction.objectStore('projects').getAll());
+    const dayRecords = await requestResult(transaction.objectStore('days').getAll());
+    const actionRecords = await requestResult(transaction.objectStore('actions').getAll());
+    const collaborationRecords = await requestResult(transaction.objectStore('collaborationRecords').getAll());
+    const peopleRecords = await requestResult(transaction.objectStore('people').getAll());
     const schemaVersion = await requestResult(transaction.objectStore('metadata').get('schemaVersion'));
 
-    expect(configRecords).toHaveLength(1);
-    expect(monthRecords).toEqual([{ id: '2026-11', data: source.months['2026-11'] }]);
-    expect(restored.months).toEqual(source.months);
+    expect(settings).toHaveLength(1);
+    expect(profileRecords).toEqual(config.profiles);
+    expect(projectRecords).toEqual(config.projects);
+    expect(dayRecords).toEqual([{
+      id: JSON.stringify(['2026-11', config.defaultProfileId, config.defaultProjectId, '2026-11-02']),
+      month: '2026-11',
+      profileId: config.defaultProfileId,
+      projectId: config.defaultProjectId,
+      date: '2026-11-02',
+      data: { notes: 'Saved' }
+    }]);
+    expect(actionRecords[0].data.description).toBe('Action');
+    expect(collaborationRecords[0].data.attrs.topic).toBe('Contact');
+    expect(peopleRecords).toEqual(source.people);
+    expect(restored.months).toMatchObject(source.months);
+    expect([...transaction.objectStore('days').indexNames]).toEqual(['byMonth', 'byProfileProjectDate']);
+    expect([...transaction.objectStore('actions').indexNames]).toEqual(['byDayId']);
+    expect([...transaction.objectStore('collaborationRecords').indexNames]).toEqual(['byDayId', 'byPersonId']);
+    expect(database.objectStoreNames.contains('months')).toBe(false);
     expect(schemaVersion.value).toBe(CURRENT_SCHEMA_VERSION);
     database.close();
   });
@@ -173,17 +222,20 @@ describe('IndexedDB persistence', () => {
 
     const restored = await loadDb({ indexedDB, databaseName });
     const database = await requestResult(indexedDB.open(databaseName));
-    const transaction = database.transaction(['config', 'months', 'appData', 'metadata', 'dictionaries'], 'readonly');
-    const oldRecord = await requestResult(transaction.objectStore('appData').get(STORAGE_KEY));
-    const monthRecords = await requestResult(transaction.objectStore('months').getAll());
+    const transaction = database.transaction(['settings', 'days', 'metadata', 'dictionaries'], 'readonly');
+    const settings = await requestResult(transaction.objectStore('settings').get('root'));
+    const dayRecords = await requestResult(transaction.objectStore('days').getAll());
     const schemaVersion = await requestResult(transaction.objectStore('metadata').get('schemaVersion'));
     const migratedDictionaries = await requestResult<TestDictionaryRecord[]>(transaction.objectStore('dictionaries').index('byProjectId').getAll(legacy.config.defaultProjectId));
     const backup = await requestResult(indexedDB.open(`${databaseName}_backup_1.0.0`));
     const backupRecord = await requestResult(backup.transaction('appData').objectStore('appData').get(STORAGE_KEY));
 
-    expect(restored.months).toEqual(legacy.months);
-    expect(oldRecord).toBeUndefined();
-    expect(monthRecords).toEqual([{ id: '2025-12', data: legacy.months['2025-12'] }]);
+    expect(restored.months).toMatchObject(legacy.months);
+    expect(settings.config.global).toMatchObject(legacy.config.global);
+    expect(dayRecords).toHaveLength(1);
+    expect(dayRecords[0].data.notes).toBe('Migrated');
+    expect(database.objectStoreNames.contains('appData')).toBe(false);
+    expect(database.objectStoreNames.contains('months')).toBe(false);
     expect(schemaVersion.value).toBe(CURRENT_SCHEMA_VERSION);
     expect(backupRecord).toEqual(legacy);
     expect(migratedDictionaries).toContainEqual({
@@ -198,6 +250,84 @@ describe('IndexedDB persistence', () => {
       fieldKey: 'day.area',
       values: ['School']
     });
+    backup.close();
+    database.close();
+  });
+
+  it('migrates the existing config/month stores to separate object stores and backs up the old schema', async () => {
+    const indexedDB = new IDBFactory();
+    const databaseName = 'granular-schema-migration-test';
+    const config = createDefaultConfig();
+    const person = {
+      id: 'person-1',
+      firstName: 'Anna',
+      lastName: 'Kowalska',
+      nationalId: '',
+      phone: '',
+      diseases: '',
+      medications: '',
+      location: 'Warszawa',
+      locationHistory: []
+    };
+    const legacyMonths = {
+      '2026-03': {
+        [config.defaultProfileId]: {
+          [config.defaultProjectId]: {
+            days: {
+              '2026-03-04': {
+                notes: 'Migrated day',
+                actions: [{ workType: 'meeting', description: 'Migrated action' }],
+                collaborationRecords: [{ personId: 'person-1', attrs: { topic: 'Migrated contact' } }]
+              }
+            }
+          }
+        }
+      }
+    };
+    await new Promise<void>((resolve, reject) => {
+      const request = indexedDB.open(databaseName, 4);
+      request.onupgradeneeded = () => {
+        const database = request.result;
+        const configStore = database.createObjectStore('config', { keyPath: 'id' });
+        configStore.put({
+          id: 'root',
+          version: 1,
+          config,
+          people: [person],
+          peopleConfig: { listAttributes: ['lastName', 'firstName'], historySize: 10 }
+        });
+        const monthStore = database.createObjectStore('months', { keyPath: 'id' });
+        monthStore.put({ id: '2026-03', data: legacyMonths['2026-03'] });
+        const metadataStore = database.createObjectStore('metadata', { keyPath: 'key' });
+        metadataStore.put({ key: 'schemaVersion', value: '1.1.0' });
+        const dictionaryStore = database.createObjectStore('dictionaries', { keyPath: 'id' });
+        dictionaryStore.createIndex('byProjectId', 'projectId', { unique: false });
+      };
+      request.onerror = () => reject(request.error);
+      request.onsuccess = () => {
+        request.result.close();
+        resolve();
+      };
+    });
+
+    const restored = await loadDb({ indexedDB, databaseName });
+    const database = await requestResult(indexedDB.open(databaseName));
+    const transaction = database.transaction(['settings', 'profiles', 'projects', 'days', 'actions', 'collaborationRecords', 'people'], 'readonly');
+    const dayRecords = await requestResult(transaction.objectStore('days').getAll());
+    const actionRecords = await requestResult(transaction.objectStore('actions').getAll());
+    const collaborationRecords = await requestResult(transaction.objectStore('collaborationRecords').getAll());
+    const peopleRecords = await requestResult(transaction.objectStore('people').getAll());
+    const backup = await requestResult(indexedDB.open(`${databaseName}_backup_1.1.0`));
+    const oldMonths = await requestResult(backup.transaction('months').objectStore('months').getAll());
+
+    expect(restored.months['2026-03']).toMatchObject(legacyMonths['2026-03']);
+    expect(dayRecords[0].data.notes).toBe('Migrated day');
+    expect(actionRecords[0].data.description).toBe('Migrated action');
+    expect(collaborationRecords[0].data.attrs.topic).toBe('Migrated contact');
+    expect(peopleRecords).toEqual([person]);
+    expect(database.objectStoreNames.contains('months')).toBe(false);
+    expect(database.objectStoreNames.contains('actions')).toBe(true);
+    expect(oldMonths).toEqual([{ id: '2026-03', data: legacyMonths['2026-03'] }]);
     backup.close();
     database.close();
   });

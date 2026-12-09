@@ -2,6 +2,14 @@ import { compareVersions, validateStrict } from 'compare-versions';
 import { STORAGE_KEY, createDefaultConfig, DEFAULT_VERSION } from '../config/defaults.js';
 import { normalizeConfig } from '../config/normalize.js';
 import type { AppDatabase, PersonRecord, ProjectDictionary } from '../models.js';
+import { buildProjectDictionaries } from './dictionary-index.js';
+import {
+  denormalizeDatabase,
+  normalizeDatabase,
+  type NormalizedActionRecord,
+  type NormalizedCollaborationRecord,
+  type NormalizedDayRecord
+} from './normalized-database.js';
 
 interface PersistenceOptions {
   indexedDB?: IDBFactory;
@@ -27,6 +35,13 @@ interface MonthRecord {
   data: unknown;
 }
 
+interface StoredSettingsRecord {
+  id: string;
+  version: number;
+  config: unknown;
+  peopleConfig: unknown;
+}
+
 interface DictionaryRecord {
   id: string;
   projectId: string;
@@ -48,18 +63,26 @@ interface StoreSnapshot {
 }
 
 const DATABASE_NAME = 'ewidencjaProjektowa';
-const DATABASE_VERSION = 4;
+const DATABASE_VERSION = 6;
 const CONFIG_STORE_NAME = 'config';
 const MONTH_STORE_NAME = 'months';
+const SETTINGS_STORE_NAME = 'settings';
+const PROFILE_STORE_NAME = 'profiles';
+const PROJECT_STORE_NAME = 'projects';
+const DAY_STORE_NAME = 'days';
+const ACTION_STORE_NAME = 'actions';
+const COLLABORATION_STORE_NAME = 'collaborationRecords';
+const PEOPLE_STORE_NAME = 'people';
 const DICTIONARY_STORE_NAME = 'dictionaries';
 const METADATA_STORE_NAME = 'metadata';
 const LEGACY_STORE_NAME = 'appData';
 const CONFIG_RECORD_ID = 'root';
 const SCHEMA_VERSION_KEY = 'schemaVersion';
 const LEGACY_SCHEMA_VERSION = '1.0.0';
-export const CURRENT_SCHEMA_VERSION = '1.1.0';
+export const CURRENT_SCHEMA_VERSION = '2.0.0';
 const SCHEMA_MIGRATIONS: SchemaMigration[] = [
-  { version: '1.1.0', up: migrateExistingEntriesToDictionaries }
+  { version: '1.1.0', up: migrateExistingEntriesToDictionaries },
+  { version: '2.0.0', up: migrateExistingRecordsToGranularStores }
 ];
 const databasePromises = new WeakMap<IDBFactory, Map<string, Promise<IDBDatabase>>>();
 let writeQueue: Promise<void> = Promise.resolve();
@@ -194,72 +217,82 @@ function transactionResult(transaction: IDBTransaction): Promise<void> {
   });
 }
 
-function addDictionaryValue(
-  dictionaries: Map<string, Map<string, Set<string>>>,
-  projectId: string,
-  fieldKey: string,
-  value: unknown
-): void {
-  if (typeof value !== 'string' || !value.trim()) return;
-  let projectDictionaries = dictionaries.get(projectId);
-  if (!projectDictionaries) {
-    projectDictionaries = new Map();
-    dictionaries.set(projectId, projectDictionaries);
-  }
-  let values = projectDictionaries.get(fieldKey);
-  if (!values) {
-    values = new Set();
-    projectDictionaries.set(fieldKey, values);
-  }
-  values.add(value.trim());
-}
-
 async function migrateExistingEntriesToDictionaries(database: IDBDatabase): Promise<void> {
   if (!database.objectStoreNames.contains(MONTH_STORE_NAME)) return;
   const readTransaction = database.transaction(MONTH_STORE_NAME, 'readonly');
   const readComplete = transactionResult(readTransaction);
   const monthsRequest = requestResult<MonthRecord[]>(readTransaction.objectStore(MONTH_STORE_NAME).getAll());
   const [months] = await Promise.all([monthsRequest, readComplete]);
-  const dictionaries = new Map<string, Map<string, Set<string>>>();
-
-  for (const month of months) {
-    const profiles = month.data as Record<string, Record<string, { days?: Record<string, any> }>>;
-    for (const projectBuckets of Object.values(profiles || {})) {
-      for (const [projectId, bucket] of Object.entries(projectBuckets || {})) {
-        for (const day of Object.values(bucket?.days || {})) {
-          for (const fieldKey of ['area', 'nextPlan', 'risks', 'notes']) {
-            addDictionaryValue(dictionaries, projectId, `day.${fieldKey}`, day[fieldKey]);
-          }
-          for (const [fieldId, value] of Object.entries(day.extra || {})) {
-            addDictionaryValue(dictionaries, projectId, `day.extra:${fieldId}`, value);
-          }
-          for (const action of Array.isArray(day.actions) ? day.actions : []) {
-            addDictionaryValue(dictionaries, projectId, 'action.description', action.description);
-            addDictionaryValue(dictionaries, projectId, 'action.notes', action.notes);
-            for (const [attributeId, value] of Object.entries(action.attrs || {})) {
-              addDictionaryValue(dictionaries, projectId, `action.attribute:${action.workType}:${attributeId}`, value);
-            }
-          }
-          for (const record of Array.isArray(day.collaborationRecords) ? day.collaborationRecords : []) {
-            for (const [attributeId, value] of Object.entries(record.attrs || {})) {
-              addDictionaryValue(dictionaries, projectId, `collaboration.attribute:${attributeId}`, value);
-            }
-          }
-        }
-      }
-    }
-  }
-
-  if (!dictionaries.size) return;
+  const monthData = Object.fromEntries(months.map(({ id, data }) => [id, data])) as AppDatabase['months'];
+  const dictionaries = buildProjectDictionaries(monthData);
+  if (!dictionaries.length) return;
   const writeTransaction = database.transaction(DICTIONARY_STORE_NAME, 'readwrite');
   const writeComplete = transactionResult(writeTransaction);
   const store = writeTransaction.objectStore(DICTIONARY_STORE_NAME);
-  for (const [projectId, fields] of dictionaries) {
-    for (const [fieldKey, values] of fields) {
-      store.put({ id: dictionaryId(projectId, fieldKey), projectId, fieldKey, values: [...values] });
-    }
+  for (const dictionary of dictionaries) {
+    store.put({ id: dictionaryId(dictionary.projectId, dictionary.fieldKey), ...dictionary });
   }
   await writeComplete;
+}
+
+async function migrateExistingRecordsToGranularStores(database: IDBDatabase): Promise<void> {
+  if (!database.objectStoreNames.contains(CONFIG_STORE_NAME) || !database.objectStoreNames.contains(MONTH_STORE_NAME)) return;
+  const transaction = database.transaction([CONFIG_STORE_NAME, MONTH_STORE_NAME], 'readonly');
+  const complete = transactionResult(transaction);
+  const configRequest = requestResult<ConfigRecord | undefined>(transaction.objectStore(CONFIG_STORE_NAME).get(CONFIG_RECORD_ID));
+  const monthsRequest = requestResult<MonthRecord[]>(transaction.objectStore(MONTH_STORE_NAME).getAll());
+  const [storedConfig, storedMonths] = await Promise.all([configRequest, monthsRequest, complete]);
+  if (!storedConfig) return;
+
+  const databaseSnapshot = normalizeDb({
+    version: storedConfig.version,
+    config: storedConfig.config,
+    months: Object.fromEntries(storedMonths.map(({ id, data }) => [id, data])),
+    people: storedConfig.people,
+    peopleConfig: storedConfig.peopleConfig
+  });
+  await persistGranularDb(databaseSnapshot, database);
+}
+
+function granularStoreNames(): string[] {
+  return [
+    SETTINGS_STORE_NAME,
+    PROFILE_STORE_NAME,
+    PROJECT_STORE_NAME,
+    DAY_STORE_NAME,
+    ACTION_STORE_NAME,
+    COLLABORATION_STORE_NAME,
+    PEOPLE_STORE_NAME
+  ];
+}
+
+async function persistGranularDb(snapshot: AppDatabase, database: IDBDatabase): Promise<void> {
+  const normalized = normalizeDatabase(snapshot);
+  const transaction = database.transaction(granularStoreNames(), 'readwrite');
+  const complete = transactionResult(transaction);
+  const settings = transaction.objectStore(SETTINGS_STORE_NAME);
+  settings.clear();
+  const { profiles, projects, ...config } = snapshot.config;
+  settings.put({
+    id: CONFIG_RECORD_ID,
+    version: snapshot.version || DEFAULT_VERSION,
+    config,
+    peopleConfig: snapshot.peopleConfig || { listAttributes: ['lastName', 'firstName'], historySize: 10 }
+  });
+
+  for (const [storeName, records] of [
+    [PROFILE_STORE_NAME, profiles],
+    [PROJECT_STORE_NAME, projects],
+    [DAY_STORE_NAME, normalized.days],
+    [ACTION_STORE_NAME, normalized.actions],
+    [COLLABORATION_STORE_NAME, normalized.collaborationRecords],
+    [PEOPLE_STORE_NAME, snapshot.people || []]
+  ] as const) {
+    const store = transaction.objectStore(storeName);
+    store.clear();
+    for (const record of records) store.put(record);
+  }
+  await complete;
 }
 
 function readSchemaVersion(database: IDBDatabase): Promise<string | null> {
@@ -402,12 +435,19 @@ function openExistingDatabase(indexedDB: IDBFactory, databaseName: string): Prom
   });
 }
 
-function upgradeDatabase(indexedDB: IDBFactory, databaseName: string): Promise<IDBDatabase> {
+function upgradeDatabase(indexedDB: IDBFactory, databaseName: string, version: number): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
-    const request = indexedDB.open(databaseName, DATABASE_VERSION);
+    const request = indexedDB.open(databaseName, version);
     request.onupgradeneeded = (event) => {
       const database = request.result;
       const transaction = request.transaction!;
+      if (version === 6) {
+        for (const name of [CONFIG_STORE_NAME, MONTH_STORE_NAME, LEGACY_STORE_NAME]) {
+          if (database.objectStoreNames.contains(name)) database.deleteObjectStore(name);
+        }
+        return;
+      }
+
       const configStore = database.objectStoreNames.contains(CONFIG_STORE_NAME)
         ? transaction.objectStore(CONFIG_STORE_NAME)
         : database.createObjectStore(CONFIG_STORE_NAME, { keyPath: 'id' });
@@ -421,6 +461,32 @@ function upgradeDatabase(indexedDB: IDBFactory, databaseName: string): Promise<I
         const dictionaryStore = database.createObjectStore(DICTIONARY_STORE_NAME, { keyPath: 'id' });
         dictionaryStore.createIndex('byProjectId', 'projectId', { unique: false });
       }
+      if (!database.objectStoreNames.contains(SETTINGS_STORE_NAME)) {
+        database.createObjectStore(SETTINGS_STORE_NAME, { keyPath: 'id' });
+      }
+      if (!database.objectStoreNames.contains(PROFILE_STORE_NAME)) {
+        database.createObjectStore(PROFILE_STORE_NAME, { keyPath: 'id' });
+      }
+      if (!database.objectStoreNames.contains(PROJECT_STORE_NAME)) {
+        database.createObjectStore(PROJECT_STORE_NAME, { keyPath: 'id' });
+      }
+      if (!database.objectStoreNames.contains(DAY_STORE_NAME)) {
+        const dayStore = database.createObjectStore(DAY_STORE_NAME, { keyPath: 'id' });
+        dayStore.createIndex('byMonth', 'month', { unique: false });
+        dayStore.createIndex('byProfileProjectDate', ['profileId', 'projectId', 'date'], { unique: false });
+      }
+      if (!database.objectStoreNames.contains(ACTION_STORE_NAME)) {
+        const actionStore = database.createObjectStore(ACTION_STORE_NAME, { keyPath: 'id' });
+        actionStore.createIndex('byDayId', 'dayId', { unique: false });
+      }
+      if (!database.objectStoreNames.contains(COLLABORATION_STORE_NAME)) {
+        const collaborationStore = database.createObjectStore(COLLABORATION_STORE_NAME, { keyPath: 'id' });
+        collaborationStore.createIndex('byDayId', 'dayId', { unique: false });
+        collaborationStore.createIndex('byPersonId', 'data.personId', { unique: false });
+      }
+      if (!database.objectStoreNames.contains(PEOPLE_STORE_NAME)) {
+        database.createObjectStore(PEOPLE_STORE_NAME, { keyPath: 'id' });
+      }
       if (event.oldVersion < 2) migrateLegacyRecord(transaction, configStore, monthStore);
     };
     request.onsuccess = () => resolve(request.result);
@@ -432,31 +498,31 @@ function upgradeDatabase(indexedDB: IDBFactory, databaseName: string): Promise<I
 async function openAndMigrateDatabase(indexedDB: IDBFactory, databaseName: string): Promise<IDBDatabase> {
   const existing = await openExistingDatabase(indexedDB, databaseName);
   let database = existing.database;
-  if (existing.created) {
-    database.close();
-    database = await upgradeDatabase(indexedDB, databaseName);
-  } else {
-    try {
-      const storedVersion = await readSchemaVersion(database);
-      const fromVersion = storedVersion || LEGACY_SCHEMA_VERSION;
-      const pending = pendingMigrations(fromVersion, CURRENT_SCHEMA_VERSION, SCHEMA_MIGRATIONS);
-      if (database.version < DATABASE_VERSION || pending.length) {
-        const snapshot = await snapshotDatabase(database);
-        await createDatabaseBackup(indexedDB, databaseName, fromVersion, snapshot);
-      }
-      if (database.version < DATABASE_VERSION) {
-        database.close();
-        database = await upgradeDatabase(indexedDB, databaseName);
-      }
-      await runSchemaMigrations(database, { fromVersion, migrations: SCHEMA_MIGRATIONS });
-    } catch (error) {
-      database.close();
-      throw error;
+  try {
+    const storedVersion = await readSchemaVersion(database);
+    const fromVersion = storedVersion || (existing.created ? CURRENT_SCHEMA_VERSION : LEGACY_SCHEMA_VERSION);
+    if (!existing.created && (database.version < DATABASE_VERSION || pendingMigrations(fromVersion, CURRENT_SCHEMA_VERSION, SCHEMA_MIGRATIONS).length)) {
+      const snapshot = await snapshotDatabase(database);
+      await createDatabaseBackup(indexedDB, databaseName, fromVersion, snapshot);
     }
-  }
 
-  const storedVersion = await readSchemaVersion(database);
-  await runSchemaMigrations(database, { fromVersion: storedVersion || (existing.created ? CURRENT_SCHEMA_VERSION : LEGACY_SCHEMA_VERSION) });
+    if (database.version < 5) {
+      database.close();
+      database = await upgradeDatabase(indexedDB, databaseName, 5);
+    }
+    if (fromVersion !== CURRENT_SCHEMA_VERSION) {
+      await runSchemaMigrations(database, { fromVersion, migrations: SCHEMA_MIGRATIONS });
+    } else {
+      await writeSchemaVersion(database, CURRENT_SCHEMA_VERSION);
+    }
+    if (database.version < DATABASE_VERSION) {
+      database.close();
+      database = await upgradeDatabase(indexedDB, databaseName, DATABASE_VERSION);
+    }
+  } catch (error) {
+    database.close();
+    throw error;
+  }
   return database;
 }
 
@@ -473,25 +539,40 @@ export async function loadDb({ indexedDB = globalThis.indexedDB, storage = globa
   try {
     const database = await openDatabase(indexedDB, databaseName);
     if (database) {
-      const transaction = database.transaction([CONFIG_STORE_NAME, MONTH_STORE_NAME], 'readonly');
+      const transaction = database.transaction(granularStoreNames(), 'readonly');
       const complete = transactionResult(transaction);
-      const configRequest = requestResult<ConfigRecord | undefined>(transaction.objectStore(CONFIG_STORE_NAME).get(CONFIG_RECORD_ID));
-      const monthsRequest = requestResult<MonthRecord[]>(transaction.objectStore(MONTH_STORE_NAME).getAll());
-      const [storedConfig, storedMonths] = await Promise.all([configRequest, monthsRequest, complete]);
-      if (storedConfig) {
-        return normalizeDb({
-          version: storedConfig.version,
-          config: storedConfig.config,
-          months: Object.fromEntries(storedMonths.map(({ id, data }) => [id, data])),
-          people: storedConfig.people,
-          peopleConfig: storedConfig.peopleConfig
-        });
+      const settingsRequest = requestResult<StoredSettingsRecord | undefined>(transaction.objectStore(SETTINGS_STORE_NAME).get(CONFIG_RECORD_ID));
+      const profilesRequest = requestResult<unknown[]>(transaction.objectStore(PROFILE_STORE_NAME).getAll());
+      const projectsRequest = requestResult<unknown[]>(transaction.objectStore(PROJECT_STORE_NAME).getAll());
+      const daysRequest = requestResult<NormalizedDayRecord[]>(transaction.objectStore(DAY_STORE_NAME).getAll());
+      const actionsRequest = requestResult<NormalizedActionRecord[]>(transaction.objectStore(ACTION_STORE_NAME).getAll());
+      const collaborationsRequest = requestResult<NormalizedCollaborationRecord[]>(transaction.objectStore(COLLABORATION_STORE_NAME).getAll());
+      const peopleRequest = requestResult<PersonRecord[]>(transaction.objectStore(PEOPLE_STORE_NAME).getAll());
+      const [settings, profiles, projects, days, actions, collaborationRecords, people] = await Promise.all([
+        settingsRequest, profilesRequest, projectsRequest, daysRequest, actionsRequest, collaborationsRequest, peopleRequest
+      ]);
+      await complete;
+      if (settings) {
+        return normalizeDb(denormalizeDatabase({
+          format: 'eu-reporter/normalized',
+          formatVersion: 2,
+          version: settings.version,
+          config: settings.config,
+          profiles,
+          projects,
+          days,
+          actions,
+          collaborationRecords,
+          people,
+          peopleConfig: settings.peopleConfig,
+          dictionaries: []
+        }));
       }
 
       const legacy = readLegacyDb(storage);
       if (!legacy) return createDefaultDb();
       const migrated = normalizeDb(legacy);
-      await persistDb(migrated, database);
+      await persistGranularDb(migrated, database);
       try {
         storage?.removeItem(STORAGE_KEY);
       } catch {
@@ -506,28 +587,12 @@ export async function loadDb({ indexedDB = globalThis.indexedDB, storage = globa
   return normalizeDb(readLegacyDb(storage));
 }
 
-async function persistDb(snapshot: AppDatabase, database: IDBDatabase): Promise<void> {
-  const transaction = database.transaction([CONFIG_STORE_NAME, MONTH_STORE_NAME], 'readwrite');
-  const complete = transactionResult(transaction);
-  transaction.objectStore(CONFIG_STORE_NAME).put({
-    id: CONFIG_RECORD_ID,
-    version: snapshot.version || DEFAULT_VERSION,
-    config: snapshot.config,
-    people: snapshot.people || [],
-    peopleConfig: snapshot.peopleConfig || { listAttributes: ['lastName', 'firstName'], historySize: 10 }
-  });
-  const monthStore = transaction.objectStore(MONTH_STORE_NAME);
-  monthStore.clear();
-  for (const [month, data] of Object.entries(snapshot.months || {})) monthStore.put({ id: month, data });
-  await complete;
-}
-
 export function saveDb(db: AppDatabase, { indexedDB = globalThis.indexedDB, storage = globalThis.localStorage, databaseName = DATABASE_NAME }: PersistenceOptions = {}): Promise<void> {
   const snapshot = JSON.parse(JSON.stringify(db));
   const write = writeQueue.then(async () => {
     const database = await openDatabase(indexedDB, databaseName);
     if (database) {
-      await persistDb(snapshot, database);
+      await persistGranularDb(snapshot, database);
       return;
     }
     if (storage) {
