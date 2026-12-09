@@ -90,6 +90,69 @@ describe('DayCardComponent', () => {
     expect(dialog.querySelector('.primary')).toBeNull();
   });
 
+  it('marks both collaboration records when their time ranges overlap', () => {
+    fixture.componentInstance.config.collaborationRecords.attributes.push({
+      id: 'meeting',
+      label: 'Godzina spotkania',
+      type: 'time-range'
+    });
+    fixture.componentInstance.day.workFrom = '09:00';
+    fixture.componentInstance.day.workTo = '11:00';
+    fixture.componentInstance.day.collaborationRecords.push(
+      { attrs: { meetingFrom: '09:00', meetingTo: '10:00' } },
+      { attrs: { meetingFrom: '09:30', meetingTo: '10:30' } },
+      { attrs: { meetingFrom: '10:30', meetingTo: '11:00' } }
+    );
+    fixture.detectChanges();
+
+    const collaborationSection = fixture.nativeElement.querySelectorAll('details.section-with-add')[1] as HTMLElement;
+    expect(fixture.nativeElement.querySelector('.day').classList).toContain('invalid-time');
+    expect(collaborationSection.classList).toContain('invalid-time');
+    const timeValues = Array.from(collaborationSection.querySelectorAll('.action')).map((record: Element) =>
+      record.querySelectorAll('.record-preview > div')[1].querySelector('span') as HTMLSpanElement);
+    expect(timeValues[0].classList).toContain('invalid-time');
+    expect(timeValues[1].classList).toContain('invalid-time');
+    expect(timeValues[2].classList).not.toContain('invalid-time');
+  });
+
+  it('does not mark identical, non-overlapping, or boundary-touching ranges', () => {
+    fixture.componentInstance.config.collaborationRecords.attributes.push({
+      id: 'meeting',
+      label: 'Godzina spotkania',
+      type: 'time-range'
+    });
+    fixture.componentInstance.day.workFrom = '09:00';
+    fixture.componentInstance.day.workTo = '11:00';
+    fixture.componentInstance.day.collaborationRecords.push(
+      { attrs: { meetingFrom: '09:00', meetingTo: '10:00' } },
+      { attrs: { meetingFrom: '09:00', meetingTo: '10:00' } },
+      { attrs: { meetingFrom: '10:00', meetingTo: '11:00' } }
+    );
+    fixture.detectChanges();
+
+    const collaborationSection = fixture.nativeElement.querySelectorAll('details.section-with-add')[1] as HTMLElement;
+    expect(fixture.nativeElement.querySelector('.day').classList).not.toContain('invalid-time');
+    expect(collaborationSection.classList).not.toContain('invalid-time');
+    expect(collaborationSection.querySelectorAll('.record-preview span.invalid-time')).toHaveLength(0);
+  });
+
+  it('marks a collaboration range extending beyond the day work range', () => {
+    fixture.componentInstance.config.collaborationRecords.attributes.push({
+      id: 'meeting',
+      label: 'Godzina spotkania',
+      type: 'time-range'
+    });
+    fixture.componentInstance.day.collaborationRecords.push({
+      attrs: { meetingFrom: '08:30', meetingTo: '09:30' }
+    });
+    fixture.detectChanges();
+
+    const collaborationSection = fixture.nativeElement.querySelectorAll('details.section-with-add')[1] as HTMLElement;
+    expect(fixture.nativeElement.querySelector('.day').classList).toContain('invalid-time');
+    expect(collaborationSection.classList).toContain('invalid-time');
+    expect(collaborationSection.querySelector('.record-preview span.invalid-time')).not.toBeNull();
+  });
+
   it('opens add dialogs from section headers and saves new records', () => {
     const [actions, collaboration] = fixture.nativeElement.querySelectorAll('.section-with-add') as NodeListOf<HTMLDetailsElement>;
 

@@ -1,6 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { Component, EventEmitter, Input, Output } from '@angular/core';
-import { getDaySummary } from './calendar.js';
+import { getDaySummary, invalidCollaborationTimeRanges } from './calendar.js';
 import { DayCardComponent } from './day-card.component';
 
 @Component({
@@ -23,6 +23,10 @@ export class CalendarViewComponent {
 
   summary(day: any): any {
     return getDaySummary(day);
+  }
+
+  hasInvalidTimeRanges(day: any): boolean {
+    return invalidCollaborationTimeRanges(day, this.config).size > 0;
   }
 
   scrollToDay(dateKey: string): void {

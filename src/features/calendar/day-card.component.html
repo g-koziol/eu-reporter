@@ -1,4 +1,4 @@
-<article class="day" [class.off]="!entry.inMonth" [class.is-collapsed]="collapsed">
+<article class="day" [class.off]="!entry.inMonth" [class.is-collapsed]="collapsed" [class.invalid-time]="hasInvalidTimeRanges()">
   <div class="day-head">
     <div>
       <div class="day-title">{{ entry.weekday }} {{ entry.date | date:'dd.MM' }}</div>
@@ -89,7 +89,7 @@
         </div>
       </details>
 
-      <details class="section-with-add" #collaborationSection>
+      <details class="section-with-add" #collaborationSection [class.invalid-time]="hasInvalidTimeRanges()">
         <summary>{{ config.collaborationRecords?.title || 'Wykaz Kontaktów' }} ({{ day.collaborationRecords.length }})</summary>
         <button class="section-add" type="button" (click)="addCollaborationRecord(collaborationSection)">+ Dodaj rekord</button>
         <div class="actions">
@@ -107,7 +107,7 @@
               </div>
               <div class="record-preview">
                 @for (attribute of collaborationAttributes; track attribute.id) {
-                  <div><strong>{{ attribute.label || attribute.name || attribute.id }}</strong><span>{{ collaborationValue(record, attribute) }}</span></div>
+                  <div><strong>{{ attribute.label || attribute.name || attribute.id }}</strong><span [class.invalid-time]="attribute.type === 'time-range' && isTimeRangeInvalid(index, attribute.id)">{{ collaborationValue(record, attribute) }}</span></div>
                 }
                 @if (record.attrs?.notes && !hasCollaborationAttribute('notes')) {
                   <div><strong>Uwagi z poprzedniego wykazu</strong><span>{{ record.attrs.notes }}</span></div>
