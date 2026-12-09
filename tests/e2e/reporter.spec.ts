@@ -99,6 +99,12 @@ test('stores a project dictionary value and selects it from a day field', async 
   await page.getByRole('button', { name: 'Eksport JSON' }).click();
   const download = await downloadPromise;
   const exported = JSON.parse(await readFile(await download.path(), 'utf8'));
+  expect(exported.data.formatVersion).toBe(2);
+  expect(exported.data.profiles).toBeDefined();
+  expect(exported.data.projects).toBeDefined();
+  expect(exported.data.days).toBeDefined();
+  expect(exported.data.actions).toBeDefined();
+  expect(exported.data.collaborationRecords).toBeDefined();
   expect(exported.data.dictionaries).toContainEqual({
     id: JSON.stringify([await page.locator('app-reporter-toolbar select').nth(1).inputValue(), 'day.area']),
     projectId: await page.locator('app-reporter-toolbar select').nth(1).inputValue(),
@@ -126,7 +132,7 @@ test('links a contact entry to the shared people registry and shows its history'
   await contactSection.locator('summary').click();
   await contactSection.getByRole('button', { name: '+ Dodaj rekord' }).click();
   const contactDialog = page.getByRole('dialog');
-  await contactDialog.getByRole('combobox', { name: 'Imię i nazwisko Uczestnika/czki' }).fill('Anna Kowalska');
+  await contactDialog.getByRole('combobox', { name: 'Imię i nazwisko Uczestnika/czki' }).selectOption({ label: 'Anna Kowalska' });
   await contactDialog.getByRole('button', { name: 'Zapisz' }).click();
   await expect(contactSection).toContainText('Anna Kowalska');
 
@@ -134,10 +140,11 @@ test('links a contact entry to the shared people registry and shows its history'
   await page.getByRole('button', { name: 'Ewidencja osób' }).click();
   await page.getByRole('button', { name: 'Kowalska Anna' }).click();
   await page.getByText('Historia współpracy (1)', { exact: true }).click();
-  await expect(page.getByText('Wpis w wykazie kontaktów')).toBeVisible();
+  await page.locator('.person-history-entry summary').click();
+  await expect(page.locator('.person-history-entry .person-detail-grid')).toContainText('Anna Kowalska');
 });
 
-test('rejects malformed JSON imports without crashing the calendar', async ({ page }) => {
+test('rejects prior aggregate JSON imports without crashing the calendar', async ({ page }) => {
   const pageErrors: string[] = [];
   const dialogs: string[] = [];
   page.on('pageerror', (error) => pageErrors.push(error.message));
@@ -169,7 +176,7 @@ test('rejects malformed JSON imports without crashing the calendar', async ({ pa
 
   await expect.poll(() => dialogs).toContain('Import zastąpi bieżącą konfigurację i wszystkie lokalnie zapisane dane. Czy kontynuować?');
   await expect.poll(() => dialogs.length).toBe(2);
-  await expect.poll(() => dialogs[1]).toContain('Nieprawidłowa struktura danych miesięcznych');
+  await expect.poll(() => dialogs[1]).toContain('Nieobsługiwana wersja pliku eksportu');
   await expect(page.locator('app-calendar-view')).toBeVisible();
   expect(pageErrors).toEqual([]);
 });

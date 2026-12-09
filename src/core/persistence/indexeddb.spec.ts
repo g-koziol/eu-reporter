@@ -101,6 +101,9 @@ describe('IndexedDB persistence', () => {
     expect(collaborationRecords[0].data.attrs.topic).toBe('Contact');
     expect(peopleRecords).toEqual(source.people);
     expect(restored.months).toMatchObject(source.months);
+    expect([...transaction.objectStore('days').indexNames]).toEqual(['byMonth', 'byProfileProjectDate']);
+    expect([...transaction.objectStore('actions').indexNames]).toEqual(['byDayId']);
+    expect([...transaction.objectStore('collaborationRecords').indexNames]).toEqual(['byDayId', 'byPersonId']);
     expect(database.objectStoreNames.contains('months')).toBe(false);
     expect(schemaVersion.value).toBe(CURRENT_SCHEMA_VERSION);
     database.close();

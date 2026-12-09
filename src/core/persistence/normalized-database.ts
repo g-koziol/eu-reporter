@@ -119,20 +119,43 @@ export function denormalizeDatabase(value: unknown): AppDatabase & { dictionarie
         !dayRecord.data || typeof dayRecord.data !== 'object' || Array.isArray(dayRecord.data)) {
       throw new Error('Nieprawidłowy format pliku eksportu');
     }
+    if (dayRecord.id !== normalizedDayId(dayRecord.month, dayRecord.profileId, dayRecord.projectId, dayRecord.date) ||
+        daysById.has(dayRecord.id)) {
+      throw new Error('Nieprawidłowy format pliku eksportu');
+    }
     const day = { ...dayRecord.data, actions: [], collaborationRecords: [] };
     (((months[dayRecord.month] ||= {})[dayRecord.profileId] ||= {})[dayRecord.projectId] ||= { days: {} })
       .days![dayRecord.date] = day;
     daysById.set(dayRecord.id, day);
   }
 
-  for (const action of [...incoming.actions].sort((left, right) => left.index - right.index)) {
+  const actionIndexes = new Map<string, Set<number>>();
+  for (const action of [...incoming.actions].sort((left, right) => (left?.index ?? -1) - (right?.index ?? -1))) {
     const day = daysById.get(action?.dayId);
-    if (!day || !action.data || typeof action.data !== 'object') throw new Error('Nieprawidłowy format pliku eksportu');
+    if (!day || !action.data || typeof action.data !== 'object' || Array.isArray(action.data) ||
+        !Number.isInteger(action.index) || action.index < 0 ||
+        action.id !== JSON.stringify([action.dayId, action.index])) {
+      throw new Error('Nieprawidłowy format pliku eksportu');
+    }
+    const indexes = actionIndexes.get(action.dayId) || new Set<number>();
+    if (indexes.has(action.index)) throw new Error('Nieprawidłowy format pliku eksportu');
+    indexes.add(action.index);
+    actionIndexes.set(action.dayId, indexes);
     day.actions!.push(action.data);
   }
-  for (const record of [...incoming.collaborationRecords].sort((left, right) => left.index - right.index)) {
+  const collaborationIndexes = new Map<string, Set<number>>();
+  for (const record of [...incoming.collaborationRecords].sort((left, right) => (left?.index ?? -1) - (right?.index ?? -1))) {
     const day = daysById.get(record?.dayId);
-    if (!day || !record.data || typeof record.data !== 'object') throw new Error('Nieprawidłowy format pliku eksportu');
+    if (!day || !record.data || typeof record.data !== 'object' || Array.isArray(record.data) ||
+        !record.data.attrs || typeof record.data.attrs !== 'object' || Array.isArray(record.data.attrs) ||
+        !Number.isInteger(record.index) || record.index < 0 ||
+        record.id !== JSON.stringify([record.dayId, record.index])) {
+      throw new Error('Nieprawidłowy format pliku eksportu');
+    }
+    const indexes = collaborationIndexes.get(record.dayId) || new Set<number>();
+    if (indexes.has(record.index)) throw new Error('Nieprawidłowy format pliku eksportu');
+    indexes.add(record.index);
+    collaborationIndexes.set(record.dayId, indexes);
     day.collaborationRecords!.push(record.data);
   }
 
