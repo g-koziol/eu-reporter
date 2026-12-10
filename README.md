@@ -27,6 +27,10 @@ Przed pierwszą publikacją w ustawieniach repozytorium wybierz **Settings → P
 
 Dane aplikacji zapisują się automatycznie w IndexedDB tej przeglądarki i pozostają dostępne po ponownym wejściu na stronę. Przy pierwszym uruchomieniu istniejące dane z `localStorage` są przenoszone do IndexedDB. Usunięcie danych witryny w przeglądarce usuwa również ten zapis, dlatego zalecane jest okresowe korzystanie z eksportu JSON.
 
+## Tryb offline i instalacja
+
+Wersja produkcyjna udostępnia aplikację jako PWA. Po pierwszym otwarciu strony z połączeniem internetowym przeglądarka pobiera pliki aplikacji; następnie można ją uruchomić ponownie bez sieci lub zainstalować z poziomu przeglądarki. Aplikacja buforuje własne pliki, a jej dane nadal są przechowywane lokalnie w przeglądarce — nie są synchronizowane między urządzeniami. Czyszczenie danych witryny usuwa również zapisane dane, dlatego zalecane jest okresowe korzystanie z eksportu JSON.
+
 Baza IndexedDB przechowuje ustawienia, profile, projekty, dni, działania, rekordy współpracy, osoby, słowniki i metadane w osobnych magazynach. Przy aktualizacji istniejąca baza jest kopiowana do magazynu kopii zapasowej przed migracją. W metadanych zapisywana jest semantyczna wersja schematu, obecnie `2.0.0`; liczbowy numer IndexedDB służy wyłącznie do zmian magazynów.
 
 Przed migracją istniejąca baza jest kopiowana do osobnej bazy o nazwie zakończonej `_backup_<wersja>`. Zmiany schematu aplikacji należy wersjonować semantycznie i rejestrować w `SCHEMA_MIGRATIONS`; migracje uruchamiają się rosnąco po wersji. Dane z poprzedniego, pojedynczego rekordu `appData` są migrowane automatycznie, a wcześniejsze wpisy tekstowe tworzą słowniki projektu.
